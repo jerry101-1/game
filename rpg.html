@@ -2,700 +2,2036 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>2D 像素動作戰鬥 - Temple of Boom 修正版</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幻境傳說：轉生紀元 - 2D 奇幻 RPG</title>
+    <!-- 引入 Tailwind CSS 與 FontAwesome 圖示 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <style>
-        body {
-            margin: 0;
-            background-color: #050508;
-            color: #fff;
-            font-family: 'Courier New', Courier, monospace;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
+        * {
+            box-sizing: border-box;
             user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Noto Sans TC', sans-serif;
         }
-        .game-container {
-            position: relative;
-            width: 800px;
-            height: 450px;
-        }
-        canvas {
-            border: 4px solid #3d281d;
-            background-color: #2b1d14;
-            box-shadow: 0 0 35px rgba(0, 0, 0, 0.95);
-            image-rendering: pixelated;
-        }
-        #menuOverlay {
-            position: absolute;
-            top: 0;
-            left: 0;
+        body, html {
+            margin: 0;
+            padding: 0;
             width: 100%;
             height: 100%;
-            background: rgba(15, 10, 12, 0.88);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 10;
-            box-sizing: border-box;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
         }
-        .menu-title {
-            color: #f39c12;
-            font-size: 32px;
-            font-weight: bold;
-            margin-bottom: 25px;
-            text-shadow: 3px 3px #000;
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
         }
-        .btn-container {
-            display: flex;
-            gap: 20px;
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
         }
-        .mode-btn {
-            background-color: #6b4423;
-            color: #fff;
-            border: 3px solid #f1c40f;
-            padding: 14px 28px;
-            font-size: 18px;
-            font-family: inherit;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            box-shadow: 0 5px 0 #3a2313;
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 4px;
         }
-        .mode-btn:hover {
-            background-color: #8c582d;
-            border-color: #fff;
-            transform: translateY(-2px);
-            box-shadow: 0 7px 0 #3a2313;
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
         }
-        .instructions {
-            margin-top: 12px;
-            font-size: 13px;
-            color: #aaa;
-            text-align: center;
-            line-height: 1.6;
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* 稀有度邊框與發光效果 */
+        .rarity-common { border-color: #94a3b8; color: #e2e8f0; }
+        .rarity-rare { border-color: #38bdf8; color: #7dd3fc; box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.2); }
+        .rarity-epic { border-color: #c084fc; color: #d8b4fe; box-shadow: inset 0 0 10px rgba(192, 132, 252, 0.3); }
+        .rarity-legendary { border-color: #fbbf24; color: #fde047; box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.4); }
+        
+        /* 玻璃擬態面板 */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        /* 技能冷卻遮罩 */
+        .cd-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.75);
+            transition: height 0.05s linear;
         }
     </style>
 </head>
-<body>
+<body class="relative w-full h-full">
 
-    <h2 style="color: #f39c12; margin-bottom: 8px;">TEMPLE OF BOOM (完全修復版)</h2>
-    
-    <div class="game-container">
-        <div id="menuOverlay">
-            <div class="menu-title">選擇遊戲模式</div>
-            <div class="btn-container">
-                <button class="mode-btn" onclick="startGame(1)">🎮 1P 單人模式</button>
-                <button class="mode-btn" onclick="startGame(2)">⚔️ 2P 雙人同樂</button>
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部狀態列 & 小地圖 -->
+    <div class="absolute top-0 left-0 right-0 p-3 flex justify-between items-start pointer-events-none z-10">
+        <!-- 左上角：角色狀態 -->
+        <div class="glass-panel rounded-xl p-3 pointer-events-auto shadow-lg min-w-[260px] sm:min-w-[300px]">
+            <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded text-xs font-bold" id="ui-rebirth">0轉</span>
+                    <span class="font-bold text-base sm:text-lg text-white">Lv.<span id="ui-lv">1</span> 冒險者</span>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700" id="ui-zone-name">新手村莊</span>
+            </div>
+
+            <!-- 生命條 HP -->
+            <div class="mb-1.5">
+                <div class="flex justify-between text-xs mb-0.5">
+                    <span class="text-rose-400 font-semibold"><i class="fa-solid fa-heart mr-1"></i>生命</span>
+                    <span id="ui-hp-text">100 / 100</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                    <div id="ui-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <!-- 魔力條 MP -->
+            <div class="mb-1.5">
+                <div class="flex justify-between text-xs mb-0.5">
+                    <span class="text-sky-400 font-semibold"><i class="fa-solid fa-bolt mr-1"></i>魔力</span>
+                    <span id="ui-mp-text">50 / 50</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                    <div id="ui-mp-bar" class="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-150" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <!-- 經驗條 EXP -->
+            <div class="mb-2">
+                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                    <span>經驗值</span>
+                    <span id="ui-exp-text">0 / 100</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="ui-exp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 貨幣與功能切換 -->
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-700/70 text-xs">
+                <div class="flex items-center gap-3">
+                    <span class="text-amber-400 font-bold" title="金幣"><i class="fa-solid fa-coins mr-1"></i><span id="ui-gold">0</span></span>
+                    <span class="text-purple-400 font-bold" title="靈魂水晶 (轉生獲得)"><i class="fa-solid fa-gem mr-1"></i><span id="ui-crystals">0</span></span>
+                </div>
+                <button id="btn-auto-battle" onclick="toggleAutoBattle()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-medium transition flex items-center gap-1">
+                    <i class="fa-solid fa-robot"></i> <span id="auto-battle-text">自動戰鬥: 關</span>
+                </button>
             </div>
         </div>
 
-        <canvas id="gameCanvas" width="800" height="450"></canvas>
+        <!-- 右上角：小地圖與系統按鈕 -->
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+            <div class="glass-panel p-1.5 rounded-xl shadow-lg relative">
+                <canvas id="minimapCanvas" width="130" height="130" class="rounded-lg bg-slate-900 border border-slate-700"></canvas>
+                <div class="text-[10px] text-center text-slate-400 mt-1">點擊地圖或使用 WASD 移動</div>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="openModal('modal-rebirth')" class="glass-panel hover:bg-purple-900/50 text-purple-300 border-purple-500/40 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-dharmachakra"></i> 轉生祭壇
+                </button>
+                <button onclick="saveGame(true)" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs shadow transition" title="手動存檔">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                </button>
+            </div>
+        </div>
     </div>
-    
-    <div class="instructions">
-        <strong>【1P 操作】</strong> W：跳躍 | A/D：移動 | S：撿槍 | C：換槍 | V：開槍<br>
-        <strong>【2P 操作】</strong> ↑：跳躍 | ←/→：移動 | ↓：撿槍 | K：換槍 | L：開槍<br>
-        <strong>【遊戲結束】</strong> 按 R 鍵重新開始
+
+    <!-- 快捷互動提示 (靠近 NPC / 傳送門時顯示) -->
+    <div id="interact-prompt" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-24 glass-panel px-4 py-2 rounded-full border-amber-400/60 text-amber-300 text-sm font-bold shadow-xl pointer-events-auto cursor-pointer animate-bounce z-10" onclick="triggerInteraction()">
+        <i class="fa-solid fa-hand-pointer mr-1.5"></i><span id="interact-text">點擊互動 (F)</span>
+    </div>
+
+    <!-- 底部操作列：技能快捷鍵 & 系統選單 -->
+    <div class="absolute bottom-3 left-0 right-0 px-3 flex flex-col sm:flex-row justify-between items-center gap-2 pointer-events-none z-10">
+        <!-- 左側/上方：主動技能快捷鍵 (1-4) + 普攻 -->
+        <div class="glass-panel p-2 rounded-2xl flex items-center gap-2 pointer-events-auto shadow-xl">
+            <button onclick="playerBasicAttack()" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-500 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition" title="普通攻擊 (空白鍵)">
+                <i class="fa-solid fa-sword text-slate-200 text-lg"></i>
+                <span class="text-[10px] text-slate-400 font-bold mt-0.5">空白</span>
+            </button>
+            <div id="skill-hotbar" class="flex items-center gap-2">
+                <!-- 技能按鈕由 JS 動態生成 -->
+            </div>
+        </div>
+
+        <!-- 右側/下方：功能選單按鈕 -->
+        <div class="glass-panel p-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 pointer-events-auto shadow-xl">
+            <button onclick="openModal('modal-stats')" class="relative px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+                <i class="fa-solid fa-user-plus text-emerald-400 text-base"></i>
+                <span>屬性</span>
+                <span id="badge-stat-pts" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold animate-pulse">0</span>
+            </button>
+            <button onclick="openModal('modal-bag')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+                <i class="fa-solid fa-suitcase text-amber-400 text-base"></i>
+                <span>裝備背包</span>
+            </button>
+            <button onclick="openModal('modal-skills')" class="relative px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+                <i class="fa-solid fa-book-sparkles text-sky-400 text-base"></i>
+                <span>技能樹</span>
+                <span id="badge-skill-pts" class="hidden absolute -top-1.5 -right-1.5 bg-sky-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">0</span>
+            </button>
+            <button onclick="openModal('modal-pets')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+                <i class="fa-solid fa-dragon text-pink-400 text-base"></i>
+                <span>寵物</span>
+            </button>
+            <button onclick="openModal('modal-shop')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+                <i class="fa-solid fa-store text-yellow-300 text-base"></i>
+                <span>商店/傳送</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 浮動提示訊息容器 (取代 alert) -->
+    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none z-50"></div>
+
+    <!-- ================= 彈出視窗區塊 ================= -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-center justify-center p-3" onclick="closeAllModals(event)">
+        
+        <!-- 1. 屬性加點視窗 -->
+        <div id="modal-stats" class="hidden glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-600" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-emerald-400"><i class="fa-solid fa-chart-line mr-2"></i>角色屬性與配點</h2>
+                <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="mt-3 bg-slate-800/80 p-3 rounded-xl flex justify-between items-center border border-slate-700">
+                <span class="text-sm text-slate-300">可用屬性點數：<strong id="stat-free-pts" class="text-emerald-400 text-lg">0</strong></span>
+                <button onclick="resetStats()" class="text-xs px-2.5 py-1 bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-700 rounded-lg transition">洗點 (500金幣)</button>
+            </div>
+            <div class="mt-3 space-y-2.5" id="stat-alloc-list">
+                <!-- 由 JS 渲染屬性配點項目 -->
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-700 grid grid-cols-2 gap-2 text-xs text-slate-300 bg-slate-900/60 p-3 rounded-xl" id="stat-summary">
+                <!-- 由 JS 渲染詳細戰鬥數值 -->
+            </div>
+        </div>
+
+        <!-- 2. 裝備與背包視窗 -->
+        <div id="modal-bag" class="hidden glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-amber-400"><i class="fa-solid fa-shield-halved mr-2"></i>裝備與背包 (<span id="bag-count">0</span>/30)</h2>
+                <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <!-- 當前穿戴裝備槽 -->
+            <div class="grid grid-cols-3 gap-2.5 my-3" id="equipped-slots">
+                <!-- 武器、防具、飾品 -->
+            </div>
+            <!-- 背包操作欄 -->
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-xs text-slate-400">點擊裝備可穿戴或比較屬性</span>
+                <button onclick="sellTrashEquipment()" class="text-xs px-3 py-1.5 bg-amber-600/80 hover:bg-amber-500 text-white font-bold rounded-lg transition">
+                    <i class="fa-solid fa-coins mr-1"></i>一鍵出售普通/稀有裝備
+                </button>
+            </div>
+            <!-- 背包物品網格 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1 min-h-[200px]" id="bag-grid">
+                <!-- 背包物品由 JS 生成 -->
+            </div>
+        </div>
+
+        <!-- 3. 技能樹視窗 -->
+        <div id="modal-skills" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-sky-400"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>職業技能樹</h2>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs bg-sky-900/60 border border-sky-500/40 px-2.5 py-1 rounded-lg text-sky-300">可用技能點: <strong id="skill-free-pts">0</strong></span>
+                    <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div class="mt-3 space-y-3 overflow-y-auto pr-1 flex-1" id="skills-list">
+                <!-- 技能列表由 JS 生成 -->
+            </div>
+        </div>
+
+        <!-- 4. 寵物系統視窗 -->
+        <div id="modal-pets" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-pink-400"><i class="fa-solid fa-paw mr-2"></i>幻獸夥伴系統</h2>
+                <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="mt-3 bg-slate-800/70 p-3 rounded-xl border border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-2">
+                <div class="text-xs text-slate-300">
+                    <p class="font-bold text-pink-300 mb-0.5">召喚幻獸蛋</p>
+                    <p>隨機孵化強力戰鬥或輔助型寵物，出戰可獲得經驗升級！</p>
+                </div>
+                <button onclick="hatchPetEgg()" class="whitespace-nowrap px-4 py-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white text-xs font-bold rounded-xl shadow transition">
+                    <i class="fa-solid fa-egg mr-1"></i>孵化寵物蛋 (300 金幣)
+                </button>
+            </div>
+            <div class="mt-3 space-y-2.5 overflow-y-auto pr-1 flex-1" id="pets-list">
+                <!-- 寵物列表由 JS 生成 -->
+            </div>
+        </div>
+
+        <!-- 5. 轉生祭壇視窗 -->
+        <div id="modal-rebirth" class="hidden glass-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl border border-purple-500/50 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-purple-400"><i class="fa-solid fa-dharmachakra mr-2"></i>輪迴轉生祭壇</h2>
+                <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="mt-3 bg-purple-950/40 border border-purple-500/30 p-3.5 rounded-xl text-xs space-y-1.5">
+                <div class="flex justify-between">
+                    <span class="text-slate-300">當前轉生次數：</span>
+                    <span class="font-bold text-amber-300" id="rb-count">0 次</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-300">目前全屬性永久加成：</span>
+                    <span class="font-bold text-emerald-400" id="rb-bonus">+0%</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-300">轉生條件 (需達到 Lv.10)：</span>
+                    <span class="font-bold text-sky-300" id="rb-preview">預計獲得 0 靈魂水晶</span>
+                </div>
+                <p class="text-[11px] text-slate-400 pt-1">※ 轉生將重置角色等級為 Lv.1 與基礎配點，但保留裝備、寵物、技能等級、金幣與靈魂水晶！</p>
+                <button id="btn-do-rebirth" onclick="performRebirth()" class="w-full mt-2 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg transition disabled:opacity-40">
+                    立即進行靈魂轉生
+                </button>
+            </div>
+
+            <h3 class="text-sm font-bold text-purple-300 mt-4 mb-2"><i class="fa-solid fa-sparkles mr-1"></i>永恆轉生天賦 (消耗靈魂水晶)</h3>
+            <div class="space-y-2 overflow-y-auto pr-1 flex-1" id="rebirth-talents-list">
+                <!-- 轉生天賦由 JS 生成 -->
+            </div>
+        </div>
+
+        <!-- 6. 村莊商店與區域傳送視窗 -->
+        <div id="modal-shop" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                <h2 class="text-lg font-bold text-yellow-300"><i class="fa-solid fa-compass mr-2"></i>冒險者補給與區域傳送</h2>
+                <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <!-- 快速傳送門 -->
+            <div class="mt-3">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">世界區域傳送門</h3>
+                <div class="grid grid-cols-2 gap-2" id="teleport-list">
+                    <!-- 區域傳送按鈕 -->
+                </div>
+            </div>
+
+            <!-- 補給與神秘裝備箱 -->
+            <div class="mt-4 pt-3 border-t border-slate-700">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">冒險補給商店</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
+                        <div>
+                            <div class="font-bold text-sm text-rose-400"><i class="fa-solid fa-flask mr-1"></i>生命女神祝福</div>
+                            <div class="text-[11px] text-slate-400">立即恢復 100% 生命與魔力</div>
+                        </div>
+                        <button onclick="buyPotion()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg">50 金幣</button>
+                    </div>
+                    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
+                        <div>
+                            <div class="font-bold text-sm text-amber-300"><i class="fa-solid fa-box-open mr-1"></i>神秘裝備寶箱</div>
+                            <div class="text-[11px] text-slate-400">依當前等級抽取稀有~傳說裝備</div>
+                        </div>
+                        <button onclick="buyMysteryBox()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg">250 金幣</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center text-xs text-slate-400">
+                <span>遊戲進度會自動儲存於瀏覽器</span>
+                <button onclick="hardResetGame()" class="text-rose-400 hover:text-rose-300 underline">清除存檔並重新開始</button>
+            </div>
+        </div>
+
     </div>
 
 <script>
+/**
+ * ============================================================================
+ * 《幻境傳說：轉生紀元》核心遊戲引擎與邏輯
+ * ============================================================================
+ */
+
+// 畫布與環境設定
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const menuOverlay = document.getElementById('menuOverlay');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
 
-const GRAVITY = 0.45;
-let killCount = 0;
-let gameState = 'MENU'; 
-let gameMode = 1;      
+let width = window.innerWidth;
+let height = window.innerHeight;
 
-const keys = {};
-
-window.addEventListener('keydown', e => {
-    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
-        e.preventDefault();
-    }
-
-    if (gameState === 'MENU') {
-        if (e.code === 'Digit1' || e.code === 'Numpad1') startGame(1);
-        if (e.code === 'Digit2' || e.code === 'Numpad2') startGame(2);
-        return;
-    }
-
-    if (gameState === 'GAMEOVER') {
-        if (e.code === 'KeyR') startGame(gameMode);
-        return;
-    }
-
-    if (!keys[e.code]) {
-        if (e.code === 'KeyW' && player1 && player1.hp > 0) player1.jump();
-        if (e.code === 'KeyS' && player1 && player1.hp > 0) player1.tryPickupWeapon();
-        if (e.code === 'KeyC' && player1 && player1.hp > 0) player1.cycleWeapon();
-        if (e.code === 'KeyV' && player1 && player1.hp > 0) player1.shoot();
-
-        if (gameMode === 2 && player2 && player2.hp > 0) {
-            if (e.code === 'ArrowUp') player2.jump();
-            if (e.code === 'ArrowDown') player2.tryPickupWeapon();
-            if (e.code === 'KeyK') player2.cycleWeapon();
-            if (e.code === 'KeyL') player2.shoot();
-        }
-    }
-    keys[e.code] = true;
-});
-
-window.addEventListener('keyup', e => { keys[e.code] = false; });
-
-// 線段-矩形碰撞檢測
-function checkLineRectCollision(x1, y1, x2, y2, rx, ry, rw, rh) {
-    const minX = Math.min(x1, x2);
-    const maxX = Math.max(x1, x2);
-    const minY = Math.min(y1, y2);
-    const maxY = Math.max(y1, y2);
-
-    if (maxX < rx || minX > rx + rw || maxY < ry || minY > ry + rh) return false;
-    return true;
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
 }
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
 
-// 地圖平台
-const platforms = [
-    { x: 0, y: 420, w: 800, h: 30, isGround: true },
-    { x: 300, y: 350, w: 200, h: 70, isGround: true },
-    { x: 135, y: 370, w: 90, h: 14 },
-    { x: 575, y: 370, w: 90, h: 14 },
-    { x: 40, y: 290, w: 180, h: 14 },
-    { x: 580, y: 290, w: 180, h: 14 },
-    { x: 350, y: 250, w: 100, h: 14 },
-    { x: 120, y: 190, w: 180, h: 14 },
-    { x: 500, y: 190, w: 180, h: 14 },
-    { x: 130, y: 80, w: 200, h: 14 },
-    { x: 470, y: 80, w: 200, h: 14 }
-];
+// 世界地圖常數 (2400 x 2400 像素，分為四個無縫相連的大區域)
+const WORLD_SIZE = 2400;
+const HALF_WORLD = 1200;
 
-// 武器資料
-const WEAPON_TYPES = {
-    PISTOL:   { id: 'PISTOL', name: '手槍', color: '#f39c12', speed: 13, cooldown: 14, damage: 25, ammo: 40 },
-    SMG:      { id: 'SMG', name: '衝鋒槍', color: '#f1c40f', speed: 15, cooldown: 6, damage: 15, ammo: 80 },
-    SHOTGUN:  { id: 'SHOTGUN', name: '散彈槍', color: '#e67e22', speed: 11, cooldown: 35, damage: 20, ammo: 24 },
-    SNIPER:   { id: 'SNIPER', name: '狙擊槍', color: '#3498db', speed: 22, cooldown: 45, damage: 90, ammo: 12 },
-    GRENADE:  { id: 'GRENADE', name: '榴彈槍', color: '#e74c3c', speed: 9, cooldown: 40, damage: 70, ammo: 15 }
+// 四大區域定義
+const ZONES = {
+    village: {
+        id: 'village', name: '晨曦安全村莊', lvRange: '安全區',
+        xMin: 0, xMax: 1200, yMin: 0, yMax: 1200,
+        bg: '#1e3a2f', grid: '#26493b', spawnX: 600, spawnY: 600,
+        monsterTypes: []
+    },
+    meadow: {
+        id: 'meadow', name: '微風青青草原', lvRange: 'Lv.1 - 8',
+        xMin: 1200, xMax: 2400, yMin: 0, yMax: 1200,
+        bg: '#1a3826', grid: '#214730', spawnX: 1450, spawnY: 600,
+        monsterTypes: ['slime', 'goblin', 'king_slime']
+    },
+    forest: {
+        id: 'forest', name: '幽暗迷霧森林', lvRange: 'Lv.8 - 18',
+        xMin: 0, xMax: 1200, yMin: 1200, yMax: 2400,
+        bg: '#172033', grid: '#1e2942', spawnX: 600, spawnY: 1450,
+        monsterTypes: ['skeleton', 'shadow_wolf', 'forest_lord']
+    },
+    volcano: {
+        id: 'volcano', name: '煉獄熔岩地帶', lvRange: 'Lv.18+',
+        xMin: 1200, xMax: 2400, yMin: 1200, yMax: 2400,
+        bg: '#2d1518', grid: '#3d1c20', spawnX: 1450, spawnY: 1450,
+        monsterTypes: ['fire_elemental', 'magma_golem', 'flame_dragon']
+    }
 };
 
-function getRandomWeapon() {
-    const list = [WEAPON_TYPES.SMG, WEAPON_TYPES.SHOTGUN, WEAPON_TYPES.SNIPER, WEAPON_TYPES.GRENADE];
-    return list[Math.floor(Math.random() * list.length)];
+// 村莊特殊建築/NPC 座標
+const VILLAGE_OBJECTS = [
+    { id: 'fountain', name: '生命治療泉水', x: 600, y: 450, radius: 45, color: '#38bdf8', icon: '⛲', action: 'heal' },
+    { id: 'altar', name: '輪迴轉生祭壇', x: 430, y: 600, radius: 45, color: '#c084fc', icon: '🔮', action: 'rebirth' },
+    { id: 'merchant', name: '裝備與補給商人', x: 770, y: 600, radius: 40, color: '#fbbf24', icon: '🏪', action: 'shop' },
+    { id: 'pet_master', name: '幻獸馴養師', x: 600, y: 760, radius: 40, color: '#f472b6', icon: '🐾', action: 'pets' }
+];
+
+// 怪物資料庫
+const MONSTER_DB = {
+    slime: { name: '綠寶史萊姆', lv: 1, hp: 55, atk: 8, def: 1, exp: 18, gold: 10, color: '#4ade80', radius: 18, speed: 55, boss: false },
+    goblin: { name: '草原哥布林', lv: 4, hp: 120, atk: 16, def: 3, exp: 38, gold: 22, color: '#a3e635', radius: 20, speed: 75, boss: false },
+    king_slime: { name: '【首領】史萊姆王', lv: 7, hp: 450, atk: 32, def: 8, exp: 160, gold: 110, color: '#10b981', radius: 34, speed: 50, boss: true },
+    
+    skeleton: { name: '遠古骷髏兵', lv: 9, hp: 280, atk: 36, def: 10, exp: 85, gold: 48, color: '#cbd5e1', radius: 21, speed: 70, boss: false },
+    shadow_wolf: { name: '幽影魔狼', lv: 13, hp: 460, atk: 54, def: 14, exp: 145, gold: 78, color: '#818cf8', radius: 23, speed: 105, boss: false },
+    forest_lord: { name: '【首領】暗夜狼王', lv: 17, hp: 1600, atk: 95, def: 26, exp: 580, gold: 350, color: '#6366f1', radius: 38, speed: 85, boss: true },
+
+    fire_elemental: { name: '狂暴火元素', lv: 20, hp: 950, atk: 88, def: 24, exp: 290, gold: 150, color: '#fb923c', radius: 24, speed: 80, boss: false },
+    magma_golem: { name: '熔岩巨像', lv: 25, hp: 1800, atk: 135, def: 45, exp: 520, gold: 260, color: '#ef4444', radius: 29, speed: 55, boss: false },
+    flame_dragon: { name: '【首領】煉獄炎龍', lv: 32, hp: 6500, atk: 240, def: 75, exp: 2200, gold: 1200, color: '#dc2626', radius: 46, speed: 75, boss: true }
+};
+
+// 寵物種類資料庫
+const PET_TYPES = [
+    { id: 'fire_dragon', name: '赤焰小火龍', role: '攻擊型', color: '#f97316', icon: '🐉', desc: '噴吐火球協助攻擊敵人，提供額外攻擊力加成。', atkRatio: 0.7, healRatio: 0 },
+    { id: 'heal_fairy', name: '翡翠治癒精靈', role: '輔助型', color: '#34d399', icon: '🧚', desc: '定期為主人恢復生命與魔力，並提升最大生命值。', atkRatio: 0.2, healRatio: 0.08 },
+    { id: 'thunder_wolf', name: '疾風雷電狼', role: '暴擊型', color: '#38bdf8', icon: '🐺', desc: '高速撕咬目標，並為主人提供暴擊率與移動速度。', atkRatio: 0.55, healRatio: 0 }
+];
+
+// 技能資料庫 (4個主動技能 + 2個被動技能)
+const SKILL_DB = [
+    { id: 'whirlwind', name: '旋風斬', type: 'active', key: '1', icon: 'fa-hurricane', color: '#f59e0b', cd: 3.5, mp: 12, maxLv: 10, desc: '揮舞武器對周圍所有敵人造成 180% (+25%/級) 物理範圍傷害。' },
+    { id: 'fireball', name: '爆裂火球術', type: 'active', key: '2', icon: 'fa-fire', color: '#ef4444', cd: 4.5, mp: 18, maxLv: 10, desc: '朝最近敵人發射追蹤火球，引發爆炸造成 240% (+35%/級) 魔法傷害。' },
+    { id: 'heal_light', name: '聖光治癒', type: 'active', key: '3', icon: 'fa-hand-holding-heart', color: '#10b981', cd: 8.0, mp: 22, maxLv: 10, desc: '立即恢復 30% (+4%/級) 最大生命值並淨化負面狀態。' },
+    { id: 'wind_step', name: '疾風幻影步', type: 'active', key: '4', icon: 'fa-wind', color: '#38bdf8', cd: 7.0, mp: 15, maxLv: 10, desc: '短時間內移動速度與攻速大幅提升 50% (+5%/級)，持續 4 秒。' },
+    { id: 'passive_might', name: '狂戰士血脈 (被動)', type: 'passive', icon: 'fa-fist-raised', color: '#fb7185', maxLv: 10, desc: '永久提升基礎攻擊力 8% / 級。' },
+    { id: 'passive_wisdom', name: '魔力源泉 (被動)', type: 'passive', icon: 'fa-hat-wizard', color: '#818cf8', maxLv: 10, desc: '永久提升每秒魔力回復與技能傷害 8% / 級。' }
+];
+
+// 轉生天賦資料庫
+const REBIRTH_TALENTS = [
+    { id: 'rb_atk', name: '神力覺醒', maxLv: 20, costBase: 1, desc: '每級永久增加 15% 最終攻擊力' },
+    { id: 'rb_hp', name: '不朽體魄', maxLv: 20, costBase: 1, desc: '每級永久增加 15% 最大生命值' },
+    { id: 'rb_exp', name: '賢者智慧', maxLv: 15, costBase: 2, desc: '每級永久增加 20% 經驗值獲取' },
+    { id: 'rb_gold', name: '貪婪之手', maxLv: 15, costBase: 2, desc: '每級永久增加 20% 金幣與掉寶率' }
+];
+
+// 稀有度設定
+const RARITIES = {
+    common: { name: '普通', mult: 1.0, class: 'rarity-common', color: '#94a3b8' },
+    rare: { name: '稀有', mult: 1.45, class: 'rarity-rare', color: '#38bdf8' },
+    epic: { name: '史詩', mult: 2.1, class: 'rarity-epic', color: '#c084fc' },
+    legendary: { name: '傳說', mult: 3.0, class: 'rarity-legendary', color: '#fbbf24' }
+};
+
+// ================= 遊戲存檔狀態 =================
+const defaultSaveState = () => ({
+    lv: 1,
+    exp: 0,
+    gold: 150,
+    crystals: 0,
+    rebirthCount: 0,
+    statPoints: 5,
+    skillPoints: 1,
+    stats: { str: 5, agi: 5, vit: 5, int: 5 },
+    skills: {
+        whirlwind: 1,
+        fireball: 0,
+        heal_light: 0,
+        wind_step: 0,
+        passive_might: 0,
+        passive_wisdom: 0
+    },
+    rebirthTalents: {
+        rb_atk: 0,
+        rb_hp: 0,
+        rb_exp: 0,
+        rb_gold: 0
+    },
+    equipped: {
+        weapon: { id: 'init_w', name: '生鏽短劍', slot: 'weapon', rarity: 'common', lv: 1, atk: 6, hp: 0, crit: 0 },
+        armor: { id: 'init_a', name: '布製旅人服', slot: 'armor', rarity: 'common', lv: 1, atk: 0, hp: 25, crit: 0 },
+        accessory: null
+    },
+    bag: [],
+    pets: [
+        { uid: 'pet_1', typeId: 'fire_dragon', lv: 1, exp: 0 }
+    ],
+    activePetUid: 'pet_1',
+    pos: { x: 600, y: 600 }
+});
+
+let state = defaultSaveState();
+
+// 即時運行時實體與狀態
+const player = {
+    x: 600, y: 600, radius: 18,
+    hp: 100, maxHp: 100,
+    mp: 50, maxMp: 50,
+    atk: 10, def: 2, crit: 0.05, speed: 180,
+    atkCooldown: 0,
+    skillCooldowns: { whirlwind: 0, fireball: 0, heal_light: 0, wind_step: 0 },
+    buffWindStep: 0,
+    targetPos: null,
+    facing: 0,
+    swingAnim: 0
+};
+
+const petEntity = {
+    x: 570, y: 600, atkTimer: 0, healTimer: 0
+};
+
+let monsters = [];
+let projectiles = [];
+let particles = [];
+let floatingTexts = [];
+let lootDrops = [];
+
+let autoBattle = false;
+let nearestInteract = null;
+const keys = {};
+
+// ================= 存檔與讀檔系統 =================
+function saveGame(showMsg = false) {
+    try {
+        state.pos = { x: Math.round(player.x), y: Math.round(player.y) };
+        localStorage.setItem('fantasy_rpg_save_v1', JSON.stringify(state));
+        if (showMsg) showToast('遊戲進度已儲存！', 'text-emerald-400');
+    } catch (e) {
+        console.error('存檔失敗:', e);
+    }
 }
 
-// 粒子特效
-class Particle {
-    constructor(x, y, vx, vy, color, size, life) {
-        this.x = x; this.y = y; this.vx = vx; this.vy = vy;
-        this.color = color; this.size = size; this.life = life; this.maxLife = life;
+function loadGame() {
+    try {
+        const raw = localStorage.getItem('fantasy_rpg_save_v1');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            state = Object.assign(defaultSaveState(), parsed);
+            player.x = state.pos.x || 600;
+            player.y = state.pos.y || 600;
+        }
+    } catch (e) {
+        console.error('讀檔失敗，使用預設存檔:', e);
     }
-    update() { this.x += this.vx; this.y += this.vy; this.life--; }
-    draw() {
-        ctx.fillStyle = this.color;
-        ctx.globalAlpha = Math.max(0, this.life / this.maxLife);
-        ctx.fillRect(this.x, this.y, this.size, this.size);
-        ctx.globalAlpha = 1.0;
+    recalcPlayerStats(true);
+    petEntity.x = player.x - 30;
+    petEntity.y = player.y;
+}
+
+function hardResetGame() {
+    localStorage.removeItem('fantasy_rpg_save_v1');
+    state = defaultSaveState();
+    player.x = 600;
+    player.y = 600;
+    monsters = [];
+    lootDrops = [];
+    recalcPlayerStats(true);
+    closeAllModals();
+    showToast('已重置存檔，開始全新冒險！', 'text-amber-300');
+}
+
+// 每 20 秒自動存檔
+setInterval(() => saveGame(false), 20000);
+
+// ================= 屬性與數值計算 =================
+function getExpNeeded(lv) {
+    return Math.floor(60 * Math.pow(lv, 1.35));
+}
+
+function getPetExpNeeded(lv) {
+    return Math.floor(40 * Math.pow(lv, 1.3));
+}
+
+function recalcPlayerStats(fullHeal = false) {
+    const s = state.stats;
+    const rbMult = 1 + (state.rebirthCount * 0.25); // 每次轉生基礎 +25%
+    const rbAtkTalent = 1 + (state.rebirthTalents.rb_atk * 0.15);
+    const rbHpTalent = 1 + (state.rebirthTalents.rb_hp * 0.15);
+    const passiveMight = 1 + (state.skills.passive_might * 0.08);
+
+    // 裝備加成
+    let eqAtk = 0, eqHp = 0, eqCrit = 0;
+    Object.values(state.equipped).forEach(item => {
+        if (item) {
+            eqAtk += item.atk || 0;
+            eqHp += item.hp || 0;
+            eqCrit += item.crit || 0;
+        }
+    });
+
+    // 出戰寵物加成
+    let petAtkBonus = 0, petHpBonus = 0, petCritBonus = 0, petSpdBonus = 0;
+    const activePet = state.pets.find(p => p.uid === state.activePetUid);
+    if (activePet) {
+        if (activePet.typeId === 'fire_dragon') petAtkBonus = activePet.lv * 4;
+        if (activePet.typeId === 'heal_fairy') petHpBonus = activePet.lv * 25;
+        if (activePet.typeId === 'thunder_wolf') {
+            petCritBonus = Math.min(0.25, activePet.lv * 0.015);
+            petSpdBonus = Math.min(60, activePet.lv * 3);
+        }
+    }
+
+    const baseHp = 80 + (state.lv * 22) + (s.vit * 18) + eqHp + petHpBonus;
+    const baseMp = 40 + (state.lv * 6) + (s.int * 10);
+    const baseAtk = 8 + (state.lv * 3) + (s.str * 3.5) + (s.int * 1.2) + eqAtk + petAtkBonus;
+    const baseDef = Math.floor((s.vit * 1.2) + (s.agi * 0.6) + state.lv * 0.8);
+    const baseCrit = Math.min(0.75, 0.05 + (s.agi * 0.006) + eqCrit + petCritBonus);
+    const baseSpeed = 185 + Math.min(110, s.agi * 2.5) + petSpdBonus;
+
+    player.maxHp = Math.floor(baseHp * rbMult * rbHpTalent);
+    player.maxMp = Math.floor(baseMp * rbMult);
+    player.atk = Math.floor(baseAtk * rbMult * rbAtkTalent * passiveMight);
+    player.def = Math.floor(baseDef * rbMult);
+    player.crit = baseCrit;
+    player.speed = baseSpeed * (player.buffWindStep > 0 ? 1.5 : 1.0);
+
+    if (fullHeal) {
+        player.hp = player.maxHp;
+        player.mp = player.maxMp;
+    } else {
+        player.hp = Math.min(player.hp, player.maxHp);
+        player.mp = Math.min(player.mp, player.maxMp);
+    }
+
+    updateHUD();
+}
+
+// ================= 裝備隨機生成系統 =================
+const EQUIP_PREFIXES = ['精良的', '鋒利的', '守護之', '烈焰', '暗影', '星辰', '龍魂', '神聖'];
+const EQUIP_NAMES = {
+    weapon: ['長劍', '戰斧', '魔導杖', '雙刃', '聖劍'],
+    armor: ['鎖子甲', '秘銀胸甲', '法師長袍', '龍鱗戰甲', '聖騎士鎧甲'],
+    accessory: ['力量戒指', '敏捷護符', '生命項鍊', '賢者徽章', '王者之戒']
+};
+
+function generateEquipment(level, forcedRarity = null) {
+    const slots = ['weapon', 'armor', 'accessory'];
+    const slot = slots[Math.floor(Math.random() * slots.length)];
+    
+    let rarity = forcedRarity;
+    if (!rarity) {
+        const roll = Math.random();
+        if (roll < 0.06) rarity = 'legendary';
+        else if (roll < 0.22) rarity = 'epic';
+        else if (roll < 0.55) rarity = 'rare';
+        else rarity = 'common';
+    }
+
+    const mult = RARITIES[rarity].mult;
+    const prefix = EQUIP_PREFIXES[Math.floor(Math.random() * EQUIP_PREFIXES.length)];
+    const baseName = EQUIP_NAMES[slot][Math.floor(Math.random() * EQUIP_NAMES[slot].length)];
+    const lvScale = Math.max(1, level);
+
+    let atk = 0, hp = 0, crit = 0;
+    if (slot === 'weapon') {
+        atk = Math.floor((6 + lvScale * 4.5) * mult);
+        if (rarity !== 'common') crit = Number((0.02 * mult).toFixed(2));
+    } else if (slot === 'armor') {
+        hp = Math.floor((25 + lvScale * 18) * mult);
+        if (rarity === 'epic' || rarity === 'legendary') atk = Math.floor(lvScale * 1.5 * mult);
+    } else {
+        atk = Math.floor((3 + lvScale * 2.2) * mult);
+        hp = Math.floor((15 + lvScale * 10) * mult);
+        crit = Number((0.03 * mult).toFixed(2));
+    }
+
+    return {
+        id: 'eq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+        name: `${prefix}${baseName}`,
+        slot,
+        rarity,
+        lv: lvScale,
+        atk,
+        hp,
+        crit
+    };
+}
+
+// ================= 怪物生成與世界邏輯 =================
+function getZoneAt(x, y) {
+    if (x < HALF_WORLD && y < HALF_WORLD) return ZONES.village;
+    if (x >= HALF_WORLD && y < HALF_WORLD) return ZONES.meadow;
+    if (x < HALF_WORLD && y >= HALF_WORLD) return ZONES.forest;
+    return ZONES.volcano;
+}
+
+function maintainMonsters() {
+    const combatZones = [ZONES.meadow, ZONES.forest, ZONES.volcano];
+    combatZones.forEach(zone => {
+        const zoneMonsters = monsters.filter(m => m.zoneId === zone.id);
+        // 每個戰鬥區保持約 10 隻普通怪 + 1 隻首領
+        const hasBoss = zoneMonsters.some(m => m.boss);
+        if (!hasBoss) {
+            const bossType = zone.monsterTypes.find(t => MONSTER_DB[t].boss);
+            if (bossType) spawnMonster(bossType, zone);
+        }
+        if (zoneMonsters.length < 11) {
+            const normalTypes = zone.monsterTypes.filter(t => !MONSTER_DB[t].boss);
+            const pick = normalTypes[Math.floor(Math.random() * normalTypes.length)];
+            spawnMonster(pick, zone);
+        }
+    });
+}
+
+function spawnMonster(typeKey, zone) {
+    const template = MONSTER_DB[typeKey];
+    const padding = 80;
+    const x = zone.xMin + padding + Math.random() * (zone.xMax - zone.xMin - padding * 2);
+    const y = zone.yMin + padding + Math.random() * (zone.yMax - zone.yMin - padding * 2);
+    
+    // 隨玩家轉生次數微幅增強高難度怪物收益與強度
+    const scale = 1 + (state.rebirthCount * 0.2);
+
+    monsters.push({
+        uid: 'm_' + Math.random().toString(36).substr(2, 7),
+        typeKey,
+        zoneId: zone.id,
+        name: template.name,
+        lv: template.lv,
+        x, y,
+        originX: x, originY: y,
+        radius: template.radius,
+        color: template.color,
+        boss: template.boss,
+        hp: Math.floor(template.hp * scale),
+        maxHp: Math.floor(template.hp * scale),
+        atk: Math.floor(template.atk * scale),
+        def: Math.floor(template.def * scale),
+        exp: Math.floor(template.exp * scale),
+        gold: Math.floor(template.gold * scale),
+        speed: template.speed,
+        atkCd: 0,
+        hitFlash: 0,
+        vx: 0, vy: 0
+    });
+}
+
+// ================= 戰鬥、技能與傷害計算 =================
+function dealDamageToMonster(m, rawDmg, isCrit = false, color = '#ffffff', knockback = 12) {
+    const actualDmg = Math.max(1, Math.floor(rawDmg - m.def * 0.5));
+    m.hp -= actualDmg;
+    m.hitFlash = 0.15;
+
+    // 擊退效果
+    const angle = Math.atan2(m.y - player.y, m.x - player.x);
+    m.vx += Math.cos(angle) * knockback * 8;
+    m.vy += Math.sin(angle) * knockback * 8;
+
+    // 跳出傷害數字
+    addFloatingText(
+        m.x, m.y - m.radius - 5,
+        (isCrit ? '💥 ' : '') + actualDmg,
+        isCrit ? '#fbbf24' : color,
+        isCrit ? 20 : 15
+    );
+
+    // 粒子特效
+    spawnParticles(m.x, m.y, isCrit ? '#fbbf24' : m.color, isCrit ? 10 : 5);
+
+    if (m.hp <= 0) {
+        onMonsterKilled(m);
     }
 }
 
-// 子彈類別
-class Bullet {
-    constructor(x, y, vx, vy, weaponType, isEnemy = false) {
-        this.x = x; this.y = y;
-        this.prevX = x; this.prevY = y;
-        this.vx = vx; this.vy = vy;
-        this.type = weaponType;
-        this.isEnemy = isEnemy;
-        this.damage = isEnemy ? 10 : weaponType.damage;
-        this.life = 100;
+function onMonsterKilled(m) {
+    monsters = monsters.filter(item => item.uid !== m.uid);
+    spawnParticles(m.x, m.y, m.color, 18);
+
+    // 天賦加成
+    const expMult = 1 + (state.rebirthTalents.rb_exp * 0.20);
+    const goldMult = 1 + (state.rebirthTalents.rb_gold * 0.20);
+
+    const gainedExp = Math.floor(m.exp * expMult);
+    const gainedGold = Math.floor(m.gold * goldMult);
+
+    state.gold += gainedGold;
+    gainPlayerExp(gainedExp);
+    gainPetExp(Math.ceil(gainedExp * 0.6));
+
+    addFloatingText(player.x, player.y - 35, `+${gainedExp} EXP  +${gainedGold} 金幣`, '#fde047', 13);
+
+    // 裝備掉落判定
+    const dropChance = m.boss ? 0.95 : (0.22 + state.rebirthTalents.rb_gold * 0.02);
+    if (Math.random() < dropChance) {
+        const eq = generateEquipment(m.lv, m.boss && Math.random() < 0.35 ? 'epic' : null);
+        lootDrops.push({
+            x: m.x, y: m.y,
+            item: eq,
+            life: 45
+        });
+    }
+}
+
+function gainPlayerExp(amount) {
+    state.exp += amount;
+    let leveledUp = false;
+    while (state.exp >= getExpNeeded(state.lv)) {
+        state.exp -= getExpNeeded(state.lv);
+        state.lv++;
+        state.statPoints += 3;
+        if (state.lv % 2 === 0) state.skillPoints += 1;
+        leveledUp = true;
+    }
+    if (leveledUp) {
+        recalcPlayerStats(true);
+        spawnParticles(player.x, player.y, '#fde047', 30);
+        showToast(`🎉 升級了！目前等級 Lv.${state.lv}！獲得屬性點數！`, 'text-amber-300');
+        saveGame(false);
+    }
+    updateHUD();
+}
+
+function gainPetExp(amount) {
+    const activePet = state.pets.find(p => p.uid === state.activePetUid);
+    if (!activePet) return;
+    activePet.exp += amount;
+    while (activePet.exp >= getPetExpNeeded(activePet.lv)) {
+        activePet.exp -= getPetExpNeeded(activePet.lv);
+        activePet.lv++;
+        const pInfo = PET_TYPES.find(t => t.id === activePet.typeId);
+        showToast(`🐾 寵物【${pInfo.name}】升至 Lv.${activePet.lv}！`, 'text-pink-300');
+        recalcPlayerStats(false);
+    }
+}
+
+// 普通攻擊
+function playerBasicAttack() {
+    if (player.atkCooldown > 0) return;
+    const atkSpeed = player.buffWindStep > 0 ? 0.32 : 0.52;
+    player.atkCooldown = atkSpeed;
+    player.swingAnim = 0.2;
+
+    // 尋找攻擊範圍內的最近怪物
+    const range = 85;
+    let target = null;
+    let minDist = range;
+    monsters.forEach(m => {
+        const d = Math.hypot(m.x - player.x, m.y - player.y) - m.radius;
+        if (d < minDist) {
+            minDist = d;
+            target = m;
+        }
+    });
+
+    if (target) {
+        player.facing = Math.atan2(target.y - player.y, target.x - player.x);
+        const isCrit = Math.random() < player.crit;
+        const dmg = player.atk * (isCrit ? 1.85 : 1.0) * (0.9 + Math.random() * 0.2);
+        dealDamageToMonster(target, dmg, isCrit);
+    }
+}
+
+// 施放主動技能
+function castSkill(skillId) {
+    const skill = SKILL_DB.find(s => s.id === skillId);
+    const lv = state.skills[skillId] || 0;
+    if (!skill || skill.type !== 'active') return;
+    if (lv <= 0) {
+        showToast('尚未學習此技能！請至技能樹解鎖。', 'text-slate-300');
+        return;
+    }
+    if (player.skillCooldowns[skillId] > 0) return;
+    if (player.mp < skill.mp) {
+        showToast('魔力不足！', 'text-sky-400');
+        return;
     }
 
-    update() {
-        this.prevX = this.x;
-        this.prevY = this.y;
+    player.mp -= skill.mp;
+    player.skillCooldowns[skillId] = skill.cd;
+    const wisdomMult = 1 + (state.skills.passive_wisdom * 0.08);
 
-        if (this.type && this.type.id === 'GRENADE') this.vy += 0.25;
+    if (skillId === 'whirlwind') {
+        // 旋風斬：周圍 140 範圍 AOE
+        const mult = (1.8 + (lv - 1) * 0.25) * wisdomMult;
+        spawnParticles(player.x, player.y, '#f59e0b', 25);
+        player.swingAnim = 0.35;
+        monsters.slice().forEach(m => {
+            if (Math.hypot(m.x - player.x, m.y - player.y) <= 145 + m.radius) {
+                const isCrit = Math.random() < player.crit;
+                dealDamageToMonster(m, player.atk * mult * (isCrit ? 1.7 : 1), isCrit, '#fb923c', 22);
+            }
+        });
+    } else if (skillId === 'fireball') {
+        // 爆裂火球術：尋找最近怪物發射火球
+        let target = findNearestMonster(420);
+        const angle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing;
+        const mult = (2.4 + (lv - 1) * 0.35) * wisdomMult;
+        projectiles.push({
+            x: player.x, y: player.y,
+            vx: Math.cos(angle) * 440,
+            vy: Math.sin(angle) * 440,
+            radius: 10,
+            color: '#ef4444',
+            dmg: player.atk * mult,
+            aoe: 85,
+            life: 1.2
+        });
+    } else if (skillId === 'heal_light') {
+        // 聖光治癒
+        const healPct = 0.30 + (lv - 1) * 0.04;
+        const healAmt = Math.floor(player.maxHp * healPct);
+        player.hp = Math.min(player.maxHp, player.hp + healAmt);
+        spawnParticles(player.x, player.y, '#34d399', 22);
+        addFloatingText(player.x, player.y - 25, `+${healAmt} 生命`, '#34d399', 18);
+    } else if (skillId === 'wind_step') {
+        // 疾風幻影步
+        player.buffWindStep = 4.0 + (lv - 1) * 0.3;
+        recalcPlayerStats(false);
+        spawnParticles(player.x, player.y, '#38bdf8', 20);
+        addFloatingText(player.x, player.y - 25, '疾風加速！', '#38bdf8', 16);
+    }
+    updateHUD();
+}
 
-        this.x += this.vx; this.y += this.vy; this.life--;
+function findNearestMonster(maxRange = 9999) {
+    let best = null;
+    let minDist = maxRange;
+    monsters.forEach(m => {
+        const d = Math.hypot(m.x - player.x, m.y - player.y);
+        if (d < minDist) {
+            minDist = d;
+            best = m;
+        }
+    });
+    return best;
+}
 
-        if (this.type && this.type.id === 'GRENADE') {
-            platforms.forEach(p => {
-                if (this.x > p.x && this.x < p.x + p.w && this.y >= p.y - 2 && this.y <= p.y + p.h) {
-                    this.explode(); this.life = 0;
+// ================= 遊戲主循環更新 =================
+let lastTime = performance.now();
+
+function update(dt) {
+    maintainMonsters();
+
+    // 冷卻時間與自然回復
+    if (player.atkCooldown > 0) player.atkCooldown -= dt;
+    if (player.swingAnim > 0) player.swingAnim -= dt;
+    if (player.buffWindStep > 0) {
+        player.buffWindStep -= dt;
+        if (player.buffWindStep <= 0) recalcPlayerStats(false);
+    }
+
+    Object.keys(player.skillCooldowns).forEach(k => {
+        if (player.skillCooldowns[k] > 0) {
+            player.skillCooldowns[k] = Math.max(0, player.skillCooldowns[k] - dt);
+        }
+    });
+
+    // 自然回血回魔 (在村莊內回復速度大幅提升)
+    const currentZone = getZoneAt(player.x, player.y);
+    const inVillage = currentZone.id === 'village';
+    const mpRegen = (2.5 + state.stats.int * 0.5) * (1 + state.skills.passive_wisdom * 0.08) * (inVillage ? 4 : 1);
+    const hpRegen = (inVillage ? player.maxHp * 0.12 : player.maxHp * 0.01);
+    player.mp = Math.min(player.maxMp, player.mp + mpRegen * dt);
+    player.hp = Math.min(player.maxHp, player.hp + hpRegen * dt);
+
+    // 玩家移動控制 (鍵盤優先，其次滑鼠點擊目標，其次自動戰鬥)
+    let moveX = 0, moveY = 0;
+    if (keys['w'] || keys['arrowup']) moveY -= 1;
+    if (keys['s'] || keys['arrowdown']) moveY += 1;
+    if (keys['a'] || keys['arrowleft']) moveX -= 1;
+    if (keys['d'] || keys['arrowright']) moveX += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+        player.targetPos = null; // 手動操作取消自動尋路
+        const len = Math.hypot(moveX, moveY);
+        moveX /= len;
+        moveY /= len;
+        player.x += moveX * player.speed * dt;
+        player.y += moveY * player.speed * dt;
+        player.facing = Math.atan2(moveY, moveX);
+    } else if (player.targetPos) {
+        const dx = player.targetPos.x - player.x;
+        const dy = player.targetPos.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8) {
+            player.x += (dx / dist) * player.speed * dt;
+            player.y += (dy / dist) * player.speed * dt;
+            player.facing = Math.atan2(dy, dx);
+        } else {
+            player.targetPos = null;
+        }
+    } else if (autoBattle) {
+        // 自動戰鬥 AI
+        const target = findNearestMonster(1200);
+        if (target) {
+            const dx = target.x - player.x;
+            const dy = target.y - player.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 55) {
+                player.x += (dx / dist) * player.speed * dt;
+                player.y += (dy / dist) * player.speed * dt;
+                player.facing = Math.atan2(dy, dx);
+            } else {
+                playerBasicAttack();
+                // 自動施放技能
+                if (player.hp < player.maxHp * 0.45 && state.skills.heal_light > 0 && player.skillCooldowns.heal_light <= 0) {
+                    castSkill('heal_light');
+                } else if (state.skills.whirlwind > 0 && player.skillCooldowns.whirlwind <= 0 && player.mp >= 12) {
+                    castSkill('whirlwind');
+                } else if (state.skills.fireball > 0 && player.skillCooldowns.fireball <= 0 && player.mp >= 18) {
+                    castSkill('fireball');
                 }
+            }
+        }
+    }
+
+    // 接近怪物時自動觸發普攻 (提升操作手感)
+    const closeMonster = findNearestMonster(78);
+    if (closeMonster && player.atkCooldown <= 0) {
+        playerBasicAttack();
+    }
+
+    // 世界邊界限制
+    player.x = Math.max(25, Math.min(WORLD_SIZE - 25, player.x));
+    player.y = Math.max(25, Math.min(WORLD_SIZE - 25, player.y));
+
+    // 檢查村莊互動建築
+    nearestInteract = null;
+    if (inVillage) {
+        VILLAGE_OBJECTS.forEach(obj => {
+            if (Math.hypot(player.x - obj.x, player.y - obj.y) <= obj.radius + 28) {
+                nearestInteract = obj;
+            }
+        });
+    }
+    const promptEl = document.getElementById('interact-prompt');
+    if (nearestInteract) {
+        promptEl.classList.remove('hidden');
+        document.getElementById('interact-text').textContent = `互動：${nearestInteract.name} (按 F 或點擊)`;
+    } else {
+        promptEl.classList.add('hidden');
+    }
+
+    // 寵物跟隨與戰鬥邏輯
+    updatePet(dt);
+
+    // 怪物 AI 與碰撞更新
+    updateMonsters(dt);
+
+    // 投射物更新
+    updateProjectiles(dt);
+
+    // 地面掉落物拾取
+    lootDrops = lootDrops.filter(drop => {
+        drop.life -= dt;
+        const dist = Math.hypot(player.x - drop.x, player.y - drop.y);
+        if (dist < 42) {
+            if (state.bag.length < 30) {
+                state.bag.push(drop.item);
+                const rInfo = RARITIES[drop.item.rarity];
+                showToast(`獲得裝備：【${rInfo.name}】${drop.item.name}`, rInfo.class.split(' ')[1]);
+            } else {
+                // 背包滿自動折算金幣
+                const sellVal = drop.item.lv * 15;
+                state.gold += sellVal;
+                showToast(`背包已滿，自動出售獲得 ${sellVal} 金幣`, 'text-amber-300');
+            }
+            return false;
+        }
+        return drop.life > 0;
+    });
+
+    // 粒子與浮動文字更新
+    particles = particles.filter(p => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        return p.life > 0;
+    });
+
+    floatingTexts = floatingTexts.filter(ft => {
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        return ft.life > 0;
+    });
+
+    updateHUD();
+}
+
+function updatePet(dt) {
+    const activePet = state.pets.find(p => p.uid === state.activePetUid);
+    if (!activePet) return;
+    const pInfo = PET_TYPES.find(t => t.id === activePet.typeId);
+
+    // 平滑跟隨在玩家身後
+    const targetX = player.x - Math.cos(player.facing) * 36;
+    const targetY = player.y - Math.sin(player.facing) * 36;
+    petEntity.x += (targetX - petEntity.x) * 5 * dt;
+    petEntity.y += (targetY - petEntity.y) * 5 * dt;
+
+    // 寵物攻擊
+    petEntity.atkTimer -= dt;
+    if (petEntity.atkTimer <= 0 && pInfo.atkRatio > 0) {
+        const target = findNearestMonster(240);
+        if (target) {
+            petEntity.atkTimer = 1.3;
+            const petDmg = (player.atk * pInfo.atkRatio) + (activePet.lv * 8);
+            projectiles.push({
+                x: petEntity.x, y: petEntity.y,
+                vx: ((target.x - petEntity.x) / Math.hypot(target.x - petEntity.x, target.y - petEntity.y)) * 360,
+                vy: ((target.y - petEntity.y) / Math.hypot(target.x - petEntity.x, target.y - petEntity.y)) * 360,
+                radius: 6,
+                color: pInfo.color,
+                dmg: petDmg,
+                aoe: 0,
+                life: 0.9
             });
         }
     }
 
-    explode() {
-        for (let i = 0; i < 15; i++) {
-            particles.push(new Particle(this.x, this.y, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, '#e74c3c', 3, 20));
-        }
-        enemies.forEach(e => {
-            if (Math.hypot(e.x - this.x, (e.y - e.h/2) - this.y) < 60) {
-                e.takeDamage(this.damage, this.vx > 0 ? 1 : -1);
+    // 治癒精靈定期補血
+    if (pInfo.healRatio > 0) {
+        petEntity.healTimer -= dt;
+        if (petEntity.healTimer <= 0) {
+            petEntity.healTimer = 5.0;
+            if (player.hp < player.maxHp) {
+                const heal = Math.floor(player.maxHp * pInfo.healRatio + activePet.lv * 6);
+                player.hp = Math.min(player.maxHp, player.hp + heal);
+                addFloatingText(player.x, player.y - 20, `🧚 +${heal}`, '#34d399', 13);
             }
-        });
-    }
-
-    draw() {
-        ctx.fillStyle = this.isEnemy ? '#ff4d4d' : (this.type ? this.type.color : '#ffe100');
-        ctx.fillRect(this.x - 3, this.y - 2, 6, 4);
+        }
     }
 }
 
-// 寶箱與掉落武器
-class Chest {
-    constructor(x, y) { this.x = x; this.y = y; this.w = 26; this.h = 18; }
-    draw() {
-        ctx.fillStyle = '#8b5a2b';
-        ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, this.h);
-        ctx.fillStyle = '#f1c40f';
-        ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, 4);
-        ctx.fillRect(this.x - this.w/2, this.y - 4, this.w, 4);
-        ctx.fillRect(this.x - 3, this.y - this.h/2 - 2, 6, 6);
-    }
-}
+function updateMonsters(dt) {
+    monsters.forEach(m => {
+        if (m.hitFlash > 0) m.hitFlash -= dt;
+        if (m.atkCd > 0) m.atkCd -= dt;
 
-class GroundWeapon {
-    constructor(x, y, type) {
-        this.x = x; this.y = y; this.type = type; this.bounce = 0;
-    }
-    draw() {
-        this.bounce += 0.08;
-        const offsetY = Math.sin(this.bounce) * 3;
-        ctx.fillStyle = this.type.color;
-        ctx.fillRect(this.x - 10, this.y - 8 + offsetY, 20, 8);
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(this.type.name, this.x, this.y - 12 + offsetY);
-    }
-}
+        // 擊退慣性衰減
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        m.vx *= 0.85;
+        m.vy *= 0.85;
 
-// 怪物類別 (修復穿牆與扣血)
-class Enemy {
-    constructor(x, y, type = 'GOBLIN') {
-        this.x = x; this.y = y; this.type = type;
-        this.w = type === 'SPIDER' ? 26 : 20;
-        this.h = type === 'SPIDER' ? 18 : 24;
-        this.color = type === 'SPIDER' ? '#8e44ad' : '#27ae60';
-        this.vx = (Math.random() > 0.5 ? 1 : -1) * 1.5;
-        this.vy = 0;
-        this.maxHp = type === 'SPIDER' ? 30 : 45;
-        this.hp = this.maxHp;
-        this.shootCooldown = 0;
-        this.flashTimer = 0;
-        this.onGround = false;
-    }
+        const distToPlayer = Math.hypot(player.x - m.x, player.y - m.y);
+        const aggroRange = m.boss ? 340 : 250;
 
-    takeDamage(amount, direction) {
-        this.hp -= amount;
-        this.flashTimer = 6;
-        this.vx += direction * 2.0; // 擊退效果
-        this.vy = -2.5;
+        // 玩家在安全村莊內怪物不會追擊
+        const playerZone = getZoneAt(player.x, player.y);
 
-        for (let i = 0; i < 6; i++) {
-            particles.push(new Particle(this.x, this.y - this.h/2, (Math.random() - 0.5) * 4, -Math.random() * 3, '#ff4d4d', 2, 15));
-        }
-    }
+        if (playerZone.id !== 'village' && distToPlayer < aggroRange) {
+            // 追擊玩家
+            const stopDist = player.radius + m.radius + 6;
+            if (distToPlayer > stopDist) {
+                const angle = Math.atan2(player.y - m.y, player.x - m.x);
+                m.x += Math.cos(angle) * m.speed * dt;
+                m.y += Math.sin(angle) * m.speed * dt;
+            } else if (m.atkCd <= 0) {
+                // 攻擊玩家
+                m.atkCd = 1.25;
+                const dmg = Math.max(1, Math.floor(m.atk - player.def * 0.65));
+                player.hp -= dmg;
+                addFloatingText(player.x, player.y - 22, `-${dmg}`, '#f43f5e', 16);
+                spawnParticles(player.x, player.y, '#f43f5e', 6);
 
-    update() {
-        this.vy += GRAVITY;
-        this.x += this.vx;
-        this.y += this.vy;
-        this.onGround = false;
-
-        if (Math.abs(this.vx) > 1.5) this.vx *= 0.88;
-
-        // 平台與地面防穿透
-        platforms.forEach(p => {
-            if (this.vy >= 0 &&
-                this.x + this.w/2 > p.x &&
-                this.x - this.w/2 < p.x + p.w &&
-                this.y >= p.y && this.y - this.vy <= p.y + 8) {
-                this.y = p.y;
-                this.vy = 0;
-                this.onGround = true;
-            }
-        });
-
-        // 嚴格地圖左右邊界防穿牆
-        if (this.x - this.w/2 < 15) { 
-            this.x = 15 + this.w/2; 
-            this.vx = Math.abs(this.vx); 
-        }
-        if (this.x + this.w/2 > canvas.width - 15) { 
-            this.x = canvas.width - 15 - this.w/2; 
-            this.vx = -Math.abs(this.vx); 
-        }
-
-        let targets = [player1, player2].filter(p => p && p.hp > 0);
-        let target = targets.length > 0 ? targets[0] : null;
-
-        if (target) {
-            if (Math.abs(target.x - this.x) > 15) {
-                this.vx = target.x > this.x ? 1.5 : -1.5;
-            }
-
-            if (this.onGround && (target.y < this.y - 30 || Math.random() < 0.015)) {
-                this.vy = -8.5;
-            }
-        }
-
-        if (this.type === 'GOBLIN') {
-            if (this.shootCooldown > 0) this.shootCooldown--;
-            if (target && Math.hypot(target.x - this.x, target.y - this.y) < 260 && this.shootCooldown <= 0) {
-                const angle = Math.atan2((target.y - 12) - this.y, target.x - this.x);
-                bullets.push(new Bullet(this.x, this.y - 12, Math.cos(angle)*5.5, Math.sin(angle)*5.5, null, true));
-                this.shootCooldown = 90 + Math.floor(Math.random() * 40);
-            }
-        }
-
-        if (this.flashTimer > 0) this.flashTimer--;
-    }
-
-    draw() {
-        ctx.fillStyle = this.flashTimer > 0 ? '#ffffff' : this.color;
-
-        if (this.type === 'SPIDER') {
-            ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, this.h);
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(this.x - 8, this.y - this.h - 4, 4, 5);
-            ctx.fillRect(this.x + 4, this.y - this.h - 4, 4, 5);
-        } else {
-            ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, this.h);
-            ctx.fillStyle = '#111';
-            ctx.fillRect(this.vx > 0 ? this.x : this.x - 10, this.y - 12, 10, 4);
-        }
-
-        // 血條
-        const barW = 22;
-        ctx.fillStyle = '#000';
-        ctx.fillRect(this.x - barW/2 - 1, this.y - this.h - 8, barW + 2, 4);
-        ctx.fillStyle = '#e74c3c';
-        ctx.fillRect(this.x - barW/2, this.y - this.h - 7, Math.max(0, (this.hp / this.maxHp) * barW), 2);
-    }
-}
-
-// 玩家類別
-class Player {
-    constructor(x, y, bodyColor, styleType, controls) {
-        this.x = x; this.y = y; this.w = 20; this.h = 28;
-        this.bodyColor = bodyColor; this.styleType = styleType;
-        this.controls = controls;
-        this.facing = 1; this.vx = 0; this.vy = 0;
-        this.hp = 100;
-        this.jumpCount = 0;
-        this.inventory = [WEAPON_TYPES.PISTOL];
-        this.equippedIndex = 0;
-        this.shootCooldown = 0;
-    }
-
-    jump() {
-        if (this.jumpCount < 2) {
-            this.vy = -9.2;
-            this.jumpCount++;
-            for (let i = 0; i < 4; i++) {
-                particles.push(new Particle(this.x, this.y, (Math.random() - 0.5) * 3, -Math.random() * 2, '#ccc', 2, 12));
-            }
-        }
-    }
-
-    cycleWeapon() {
-        if (this.inventory.length > 1) {
-            this.equippedIndex = (this.equippedIndex + 1) % this.inventory.length;
-        }
-    }
-
-    shoot() {
-        if (this.shootCooldown > 0) return;
-        const weapon = this.inventory[this.equippedIndex];
-        const gunX = this.x + (this.facing * 12);
-        const gunY = this.y - 14;
-
-        if (weapon.id === 'SHOTGUN') {
-            for (let a of [-0.18, 0, 0.18]) {
-                bullets.push(new Bullet(gunX, gunY, this.facing * weapon.speed * Math.cos(a), weapon.speed * Math.sin(a), weapon));
-            }
-        } else {
-            bullets.push(new Bullet(gunX, gunY, this.facing * weapon.speed, 0, weapon));
-        }
-
-        this.shootCooldown = weapon.cooldown;
-    }
-
-    tryPickupWeapon() {
-        for (let i = groundWeapons.length - 1; i >= 0; i--) {
-            const gw = groundWeapons[i];
-            if (Math.hypot(this.x - gw.x, (this.y - 14) - gw.y) < 35) {
-                if (this.inventory.length < 2) {
-                    this.inventory.push(gw.type);
-                    this.equippedIndex = 1;
-                } else {
-                    const dropped = this.inventory[this.equippedIndex];
-                    this.inventory[this.equippedIndex] = gw.type;
-                    groundWeapons.push(new GroundWeapon(this.x, this.y, dropped));
+                if (player.hp <= 0) {
+                    onPlayerDeath();
                 }
-                groundWeapons.splice(i, 1);
+            }
+        } else {
+            // 回到原出生點附近巡邏
+            const dOrigin = Math.hypot(m.originX - m.x, m.originY - m.y);
+            if (dOrigin > 15) {
+                const angle = Math.atan2(m.originY - m.y, m.originX - m.x);
+                m.x += Math.cos(angle) * (m.speed * 0.5) * dt;
+                m.y += Math.sin(angle) * (m.speed * 0.5) * dt;
+            }
+        }
+    });
+}
+
+function updateProjectiles(dt) {
+    projectiles = projectiles.filter(p => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+
+        let hit = false;
+        for (let i = 0; i < monsters.length; i++) {
+            const m = monsters[i];
+            if (Math.hypot(m.x - p.x, m.y - p.y) <= m.radius + p.radius) {
+                hit = true;
+                if (p.aoe > 0) {
+                    spawnParticles(p.x, p.y, p.color, 20);
+                    monsters.slice().forEach(target => {
+                        if (Math.hypot(target.x - p.x, target.y - p.y) <= p.aoe + target.radius) {
+                            const isCrit = Math.random() < player.crit;
+                            dealDamageToMonster(target, p.dmg * (isCrit ? 1.6 : 1), isCrit, '#ef4444', 16);
+                        }
+                    });
+                } else {
+                    dealDamageToMonster(m, p.dmg, false, p.color, 6);
+                }
                 break;
             }
         }
-    }
+        return !hit && p.life > 0;
+    });
+}
 
-    update() {
-        if (this.hp <= 0) return;
+function onPlayerDeath() {
+    player.x = ZONES.village.spawnX;
+    player.y = ZONES.village.spawnY;
+    player.targetPos = null;
+    autoBattle = false;
+    document.getElementById('auto-battle-text').textContent = '自動戰鬥: 關';
+    recalcPlayerStats(true);
+    showToast('💀 你力竭倒下了！已安全傳送回晨曦村莊。', 'text-rose-400');
+}
 
-        if (keys[this.controls.left]) { this.vx = -3.5; this.facing = -1; }
-        else if (keys[this.controls.right]) { this.vx = 3.5; this.facing = 1; }
-        else { this.vx = 0; }
+// ================= 畫面繪製 (HTML5 Canvas) =================
+function render() {
+    ctx.clearRect(0, 0, width, height);
 
-        this.vy += GRAVITY;
-        this.x += this.vx;
-        this.y += this.vy;
+    // 攝影機跟隨玩家
+    const camX = player.x - width / 2;
+    const camY = player.y - height / 2;
 
-        platforms.forEach(p => {
-            if (this.vy >= 0 && 
-                this.x + this.w/2 > p.x && 
-                this.x - this.w/2 < p.x + p.w &&
-                this.y >= p.y && this.y - this.vy <= p.y + 6) {
-                this.y = p.y;
-                this.vy = 0;
-                this.jumpCount = 0;
-            }
-        });
+    ctx.save();
+    ctx.translate(-camX, -camY);
 
-        if (this.x < 15) this.x = 15;
-        if (this.x > canvas.width - 15) this.x = canvas.width - 15;
+    // 1. 繪製四大區域背景與網格
+    Object.values(ZONES).forEach(zone => {
+        ctx.fillStyle = zone.bg;
+        ctx.fillRect(zone.xMin, zone.yMin, zone.xMax - zone.xMin, zone.yMax - zone.yMin);
 
-        if (this.shootCooldown > 0) this.shootCooldown--;
-
-        for (let i = chests.length - 1; i >= 0; i--) {
-            const c = chests[i];
-            if (Math.abs(this.x - c.x) < 22 && Math.abs(this.y - c.y) < 25) {
-                groundWeapons.push(new GroundWeapon(c.x, c.y, getRandomWeapon()));
-                for (let k = 0; k < 12; k++) {
-                    particles.push(new Particle(c.x, c.y - 10, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, '#f1c40f', 3, 20));
-                }
-                chests.splice(i, 1);
-            }
+        // 地板網格紋理
+        ctx.strokeStyle = zone.grid;
+        ctx.lineWidth = 1;
+        const step = 80;
+        for (let x = zone.xMin; x <= zone.xMax; x += step) {
+            ctx.beginPath(); ctx.moveTo(x, zone.yMin); ctx.lineTo(x, zone.yMax); ctx.stroke();
         }
-    }
-
-    draw() {
-        if (this.hp <= 0) return;
-
-        ctx.fillStyle = this.bodyColor;
-        ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, this.h);
-
-        if (this.styleType === 'BANDANA') {
-            ctx.fillStyle = '#e74c3c';
-            ctx.fillRect(this.x - this.w/2, this.y - this.h, this.w, 6);
-        } else {
-            ctx.fillStyle = '#8b5a2b';
-            ctx.fillRect(this.x - this.w/2 - 4, this.y - this.h - 2, this.w + 8, 4);
-            ctx.fillRect(this.x - 6, this.y - this.h - 8, 12, 6);
+        for (let y = zone.yMin; y <= zone.yMax; y += step) {
+            ctx.beginPath(); ctx.moveTo(zone.xMin, y); ctx.lineTo(zone.xMax, y); ctx.stroke();
         }
 
-        ctx.fillStyle = '#fff';
-        const eyeX = this.facing === 1 ? this.x + 2 : this.x - 6;
-        ctx.fillRect(eyeX, this.y - this.h + 8, 4, 4);
-
-        const weapon = this.inventory[this.equippedIndex];
-        ctx.fillStyle = weapon.color;
-        const gunX = this.facing === 1 ? this.x : this.x - 12;
-        ctx.fillRect(gunX, this.y - 16, 12, 5);
-    }
-}
-
-let player1, player2;
-let bullets = [];
-let particles = [];
-let groundWeapons = [];
-let chests = [];
-let enemies = [];
-
-function spawnEnemies() {
-    if (enemies.length < 4) {
-        const type = Math.random() > 0.5 ? 'SPIDER' : 'GOBLIN';
-        enemies.push(new Enemy(100 + Math.random() * 600, 60, type));
-    }
-}
-
-function startGame(mode) {
-    gameMode = mode;
-    gameState = 'PLAYING';
-    killCount = 0;
-
-    menuOverlay.style.display = 'none';
-
-    bullets = [];
-    particles = [];
-    groundWeapons = [];
-    
-    chests = [new Chest(180, 370), new Chest(620, 370)];
-
-    enemies = [
-        new Enemy(400, 80, 'SPIDER'),
-        new Enemy(100, 420, 'GOBLIN'),
-        new Enemy(700, 290, 'GOBLIN')
-    ];
-
-    player1 = new Player(360, 350, '#3498db', 'BANDANA', { left: 'KeyA', right: 'KeyD' });
-    player2 = gameMode === 2 ? new Player(440, 350, '#1abc9c', 'HAT', { left: 'ArrowLeft', right: 'ArrowRight' }) : null;
-}
-
-function drawMapAndUI() {
-    ctx.fillStyle = '#4a3324';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#3a271b';
-    for (let x = 0; x < canvas.width; x += 80) ctx.fillRect(x, 0, 3, canvas.height);
-
-    platforms.forEach(p => {
-        ctx.fillStyle = '#8c6d3f';
-        ctx.fillRect(p.x, p.y, p.w, p.h);
-        ctx.fillStyle = '#d4ac0d';
-        ctx.fillRect(p.x, p.y, p.w, 3);
-        ctx.fillStyle = '#5c4528';
-        ctx.fillRect(p.x, p.y + p.h - 3, p.w, 3);
+        // 區域浮水印標題
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.font = 'bold 42px "Noto Sans TC"';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${zone.name} (${zone.lvRange})`, (zone.xMin + zone.xMax) / 2, (zone.yMin + zone.yMax) / 2);
     });
 
-    drawHealthBar(20, 15, player1.hp, 100, '#3498db', '1P');
-    if (player2) drawHealthBar(canvas.width - 150, 15, player2.hp, 100, '#1abc9c', '2P');
+    // 區域交界線
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(HALF_WORLD, 0); ctx.lineTo(HALF_WORLD, WORLD_SIZE);
+    ctx.moveTo(0, HALF_WORLD); ctx.lineTo(WORLD_SIZE, HALF_WORLD);
+    ctx.stroke();
 
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(canvas.width / 2 - 6, 12, 4, 14);
-    ctx.fillRect(canvas.width / 2 + 2, 12, 4, 14);
+    // 2. 繪製村莊特殊建築與 NPC
+    VILLAGE_OBJECTS.forEach(obj => {
+        // 光環
+        ctx.beginPath();
+        ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+        ctx.fillStyle = obj.color + '25';
+        ctx.fill();
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 22px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`KILLS ${killCount}`, canvas.width / 2, 432);
-}
-
-function drawHealthBar(x, y, hp, maxHp, color, label) {
-    const width = 130;
-    const height = 16;
-    
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
-
-    const segments = 10;
-    const segW = (width - (segments - 1) * 2) / segments;
-    const currentSegs = Math.ceil((Math.max(0, hp) / maxHp) * segments);
-
-    for (let i = 0; i < segments; i++) {
-        ctx.fillStyle = (i < currentSegs) ? ((i === segments - 1) ? '#e74c3c' : '#2ecc71') : '#444';
-        ctx.fillRect(x + i * (segW + 2), y, segW, height);
-    }
-}
-
-// 主循環
-function gameLoop() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    if (gameState === 'MENU') {
-        requestAnimationFrame(gameLoop);
-        return;
-    }
-
-    if (gameState === 'GAMEOVER') {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.88)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#e74c3c';
-        ctx.font = 'bold 36px monospace';
+        // 圖示與名稱
+        ctx.font = '28px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText("GAME OVER", canvas.width / 2, 180);
-        ctx.fillStyle = '#fff';
-        ctx.font = '18px monospace';
-        ctx.fillText(`最終擊殺數: ${killCount}`, canvas.width / 2, 230);
-        ctx.fillText("按下 [ R ] 鍵重新開始", canvas.width / 2, 280);
-        requestAnimationFrame(gameLoop);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(obj.icon, obj.x, obj.y);
+
+        ctx.font = 'bold 12px "Noto Sans TC"';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(obj.name, obj.x, obj.y + obj.radius + 14);
+    });
+
+    // 3. 繪製點擊移動目標指示圈
+    if (player.targetPos) {
+        ctx.beginPath();
+        ctx.arc(player.targetPos.x, player.targetPos.y, 10, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    // 4. 繪製地面掉落裝備
+    lootDrops.forEach(drop => {
+        const rColor = RARITIES[drop.item.rarity].color;
+        ctx.save();
+        ctx.translate(drop.x, drop.y + Math.sin(performance.now() / 200) * 3);
+        ctx.fillStyle = rColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.font = 'bold 11px "Noto Sans TC"';
+        ctx.textAlign = 'center';
+        ctx.fillText(drop.item.name, 0, -16);
+        ctx.restore();
+    });
+
+    // 5. 繪製怪物
+    monsters.forEach(m => {
+        // 陰影
+        ctx.beginPath();
+        ctx.ellipse(m.x, m.y + m.radius * 0.85, m.radius * 0.8, m.radius * 0.35, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.fill();
+
+        // 怪物本體
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+        ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : m.color;
+        ctx.fill();
+        ctx.strokeStyle = m.boss ? '#fbbf24' : '#0f172a';
+        ctx.lineWidth = m.boss ? 3 : 2;
+        ctx.stroke();
+
+        // 眼睛細節
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(m.x - m.radius * 0.3, m.y - m.radius * 0.15, m.radius * 0.14, 0, Math.PI * 2);
+        ctx.arc(m.x + m.radius * 0.3, m.y - m.radius * 0.15, m.radius * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 名稱與血條
+        ctx.font = m.boss ? 'bold 13px "Noto Sans TC"' : '11px "Noto Sans TC"';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = m.boss ? '#fde047' : '#e2e8f0';
+        ctx.fillText(`Lv.${m.lv} ${m.name}`, m.x, m.y - m.radius - 14);
+
+        const hpW = m.radius * 2.2;
+        const hpPct = Math.max(0, m.hp / m.maxHp);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(m.x - hpW / 2, m.y - m.radius - 9, hpW, 5);
+        ctx.fillStyle = m.boss ? '#f59e0b' : '#ef4444';
+        ctx.fillRect(m.x - hpW / 2, m.y - m.radius - 9, hpW * hpPct, 5);
+    });
+
+    // 6. 繪製出戰寵物
+    const activePet = state.pets.find(p => p.uid === state.activePetUid);
+    if (activePet) {
+        const pInfo = PET_TYPES.find(t => t.id === activePet.typeId);
+        const bob = Math.sin(performance.now() / 180) * 3;
+        ctx.beginPath();
+        ctx.arc(petEntity.x, petEntity.y + bob, 12, 0, Math.PI * 2);
+        ctx.fillStyle = pInfo.color + '40';
+        ctx.fill();
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pInfo.icon, petEntity.x, petEntity.y + bob);
+    }
+
+    // 7. 繪製玩家角色
+    // 揮砍特效弧線
+    if (player.swingAnim > 0) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 48, player.facing - 1.1, player.facing + 1.1);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+    }
+
+    // 角色光環 (轉生特效)
+    if (state.rebirthCount > 0) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    // 角色本體
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // 武器方向指示
+    ctx.beginPath();
+    ctx.moveTo(player.x + Math.cos(player.facing) * 12, player.y + Math.sin(player.facing) * 12);
+    ctx.lineTo(player.x + Math.cos(player.facing) * 28, player.y + Math.sin(player.facing) * 28);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 8. 繪製投射物與粒子
+    projectiles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    });
+
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    });
+
+    // 9. 繪製浮動傷害與提示文字
+    floatingTexts.forEach(ft => {
+        ctx.font = `bold ${ft.size}px "Noto Sans TC"`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+    });
+
+    ctx.restore();
+
+    // 繪製右上角小地圖
+    renderMinimap();
+}
+
+function renderMinimap() {
+    const mw = miniCanvas.width;
+    const mh = miniCanvas.height;
+    const scale = mw / WORLD_SIZE;
+
+    miniCtx.clearRect(0, 0, mw, mh);
+
+    // 四個區塊顏色
+    Object.values(ZONES).forEach(z => {
+        miniCtx.fillStyle = z.bg;
+        miniCtx.fillRect(z.xMin * scale, z.yMin * scale, (z.xMax - z.xMin) * scale, (z.yMax - z.yMin) * scale);
+    });
+
+    // 怪物紅點
+    monsters.forEach(m => {
+        miniCtx.fillStyle = m.boss ? '#fbbf24' : '#ef4444';
+        miniCtx.fillRect(m.x * scale - 1.5, m.y * scale - 1.5, m.boss ? 4 : 2.5, m.boss ? 4 : 2.5);
+    });
+
+    // 玩家白點
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.beginPath();
+    miniCtx.arc(player.x * scale, player.y * scale, 3.5, 0, Math.PI * 2);
+    miniCtx.fill();
+    miniCtx.strokeStyle = '#ffffff';
+    miniCtx.lineWidth = 1;
+    miniCtx.stroke();
+}
+
+// 輔助特效函式
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 110;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            size: 2 + Math.random() * 3,
+            color,
+            life: 0.35 + Math.random() * 0.25
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color = '#ffffff', size = 14) {
+    floatingTexts.push({ x, y, text, color, size, life: 0.9 });
+}
+
+function showToast(msg, colorClass = 'text-white') {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = `glass-panel px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-xl border border-slate-600 ${colorClass} transition-all duration-300`;
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 300);
+    }, 2600);
+}
+
+// ================= UI 更新與視窗渲染 =================
+function updateHUD() {
+    document.getElementById('ui-lv').textContent = state.lv;
+    document.getElementById('ui-rebirth').textContent = `${state.rebirthCount}轉`;
+    document.getElementById('ui-zone-name').textContent = getZoneAt(player.x, player.y).name;
+
+    document.getElementById('ui-hp-text').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    document.getElementById('ui-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+
+    document.getElementById('ui-mp-text').textContent = `${Math.ceil(player.mp)} / ${player.maxMp}`;
+    document.getElementById('ui-mp-bar').style.width = `${Math.max(0, (player.mp / player.maxMp) * 100)}%`;
+
+    const needExp = getExpNeeded(state.lv);
+    document.getElementById('ui-exp-text').textContent = `${state.exp} / ${needExp}`;
+    document.getElementById('ui-exp-bar').style.width = `${Math.min(100, (state.exp / needExp) * 100)}%`;
+
+    document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
+    document.getElementById('ui-crystals').textContent = state.crystals.toLocaleString();
+
+    // 紅點提示
+    const statBadge = document.getElementById('badge-stat-pts');
+    if (state.statPoints > 0) {
+        statBadge.textContent = state.statPoints;
+        statBadge.classList.remove('hidden');
+    } else statBadge.classList.add('hidden');
+
+    const skillBadge = document.getElementById('badge-skill-pts');
+    if (state.skillPoints > 0) {
+        skillBadge.textContent = state.skillPoints;
+        skillBadge.classList.remove('hidden');
+    } else skillBadge.classList.add('hidden');
+
+    // 更新底部技能快捷列冷卻遮罩
+    SKILL_DB.filter(s => s.type === 'active').forEach(s => {
+        const cdEl = document.getElementById(`cd-${s.id}`);
+        if (cdEl) {
+            const curCd = player.skillCooldowns[s.id] || 0;
+            const pct = (curCd / s.cd) * 100;
+            cdEl.style.height = `${pct}%`;
+        }
+    });
+}
+
+function initSkillHotbar() {
+    const hotbar = document.getElementById('skill-hotbar');
+    hotbar.innerHTML = '';
+    SKILL_DB.filter(s => s.type === 'active').forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition';
+        btn.onclick = () => castSkill(s.id);
+        btn.title = `${s.name} (快捷鍵 ${s.key})`;
+        btn.innerHTML = `
+            <i class="fa-solid ${s.icon} text-lg" style="color: ${s.color}"></i>
+            <span class="text-[10px] text-slate-300 font-bold mt-0.5">${s.key}</span>
+            <div id="cd-${s.id}" class="cd-overlay" style="height: 0%"></div>
+        `;
+        hotbar.appendChild(btn);
+    });
+}
+
+function toggleAutoBattle() {
+    autoBattle = !autoBattle;
+    const textEl = document.getElementById('auto-battle-text');
+    const btnEl = document.getElementById('btn-auto-battle');
+    if (autoBattle) {
+        textEl.textContent = '自動戰鬥: 開';
+        btnEl.classList.add('border-emerald-500', 'text-emerald-300', 'bg-emerald-950/50');
+        showToast('已開啟自動尋怪與施法', 'text-emerald-400');
+    } else {
+        textEl.textContent = '自動戰鬥: 關';
+        btnEl.classList.remove('border-emerald-500', 'text-emerald-300', 'bg-emerald-950/50');
+        player.targetPos = null;
+    }
+}
+
+// 視窗管理
+function openModal(modalId) {
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+    ['modal-stats', 'modal-bag', 'modal-skills', 'modal-pets', 'modal-rebirth', 'modal-shop'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+    });
+    document.getElementById(modalId).classList.remove('hidden');
+
+    if (modalId === 'modal-stats') renderStatsModal();
+    if (modalId === 'modal-bag') renderBagModal();
+    if (modalId === 'modal-skills') renderSkillsModal();
+    if (modalId === 'modal-pets') renderPetsModal();
+    if (modalId === 'modal-rebirth') renderRebirthModal();
+    if (modalId === 'modal-shop') renderShopModal();
+}
+
+function closeAllModals() {
+    document.getElementById('modal-backdrop').classList.add('hidden');
+}
+
+function triggerInteraction() {
+    if (!nearestInteract) return;
+    if (nearestInteract.action === 'heal') {
+        recalcPlayerStats(true);
+        spawnParticles(player.x, player.y, '#38bdf8', 25);
+        showToast('⛲ 沐浴在生命泉水中，生命與魔力已完全恢復！', 'text-sky-300');
+    } else if (nearestInteract.action === 'rebirth') {
+        openModal('modal-rebirth');
+    } else if (nearestInteract.action === 'shop') {
+        openModal('modal-shop');
+    } else if (nearestInteract.action === 'pets') {
+        openModal('modal-pets');
+    }
+}
+
+// 1. 渲染屬性視窗
+function renderStatsModal() {
+    document.getElementById('stat-free-pts').textContent = state.statPoints;
+    const statDefs = [
+        { key: 'str', name: '力量 (STR)', desc: '大幅提升物理與技能攻擊力', color: 'text-rose-400' },
+        { key: 'agi', name: '敏捷 (AGI)', desc: '提升暴擊率、防禦與移動速度', color: 'text-emerald-400' },
+        { key: 'vit', name: '體力 (VIT)', desc: '大幅提升最大生命值與防禦力', color: 'text-amber-400' },
+        { key: 'int', name: '智力 (INT)', desc: '提升最大魔力、回魔與攻擊力', color: 'text-sky-400' }
+    ];
+
+    const list = document.getElementById('stat-alloc-list');
+    list.innerHTML = statDefs.map(s => `
+        <div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
+            <div>
+                <div class="font-bold text-sm ${s.color}">${s.name}: <span class="text-white text-base">${state.stats[s.key]}</span></div>
+                <div class="text-[11px] text-slate-400">${s.desc}</div>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="addStat('${s.key}', 1)" ${state.statPoints < 1 ? 'disabled' : ''} class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+1</button>
+                <button onclick="addStat('${s.key}', 5)" ${state.statPoints < 5 ? 'disabled' : ''} class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+5</button>
+            </div>
+        </div>
+    `).join('');
+
+    document.getElementById('stat-summary').innerHTML = `
+        <div>攻擊力：<strong class="text-white">${player.atk}</strong></div>
+        <div>防禦力：<strong class="text-white">${player.def}</strong></div>
+        <div>暴擊率：<strong class="text-amber-300">${Math.round(player.crit * 100)}%</strong></div>
+        <div>移動速度：<strong class="text-sky-300">${Math.round(player.speed)}</strong></div>
+    `;
+}
+
+function addStat(key, amt) {
+    if (state.statPoints < amt) return;
+    state.stats[key] += amt;
+    state.statPoints -= amt;
+    recalcPlayerStats(false);
+    renderStatsModal();
+}
+
+function resetStats() {
+    if (state.gold < 500) {
+        showToast('金幣不足 500！', 'text-rose-400');
+        return;
+    }
+    state.gold -= 500;
+    const total = (state.stats.str - 5) + (state.stats.agi - 5) + (state.stats.vit - 5) + (state.stats.int - 5);
+    state.stats = { str: 5, agi: 5, vit: 5, int: 5 };
+    state.statPoints += total;
+    recalcPlayerStats(false);
+    renderStatsModal();
+    showToast('已重置所有自由屬性點數！', 'text-emerald-400');
+}
+
+// 2. 渲染裝備與背包視窗
+function renderBagModal() {
+    document.getElementById('bag-count').textContent = state.bag.length;
+    const slotNames = { weapon: '主手武器', armor: '身體防具', accessory: '魔法飾品' };
+    
+    const eqContainer = document.getElementById('equipped-slots');
+    eqContainer.innerHTML = ['weapon', 'armor', 'accessory'].map(slot => {
+        const item = state.equipped[slot];
+        if (!item) {
+            return `<div class="bg-slate-900/80 border border-dashed border-slate-700 rounded-xl p-2.5 text-center text-xs text-slate-500">
+                <div class="font-bold mb-1">${slotNames[slot]}</div>
+                <div>未穿戴</div>
+            </div>`;
+        }
+        const r = RARITIES[item.rarity];
+        return `<div class="bg-slate-800/90 border-2 ${r.class} rounded-xl p-2.5 text-xs">
+            <div class="text-[10px] text-slate-400">${slotNames[slot]}</div>
+            <div class="font-bold truncate">${item.name}</div>
+            <div class="text-[11px] text-slate-300 mt-1">
+                ${item.atk ? `攻擊 +${item.atk} ` : ''}${item.hp ? `生命 +${item.hp} ` : ''}${item.crit ? `暴擊 +${Math.round(item.crit*100)}%` : ''}
+            </div>
+        </div>`;
+    }).join('');
+
+    const grid = document.getElementById('bag-grid');
+    if (state.bag.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center text-slate-500 py-8 text-sm">背包空空如也，快去野外擊殺怪物獲取裝備吧！</div>`;
         return;
     }
 
-    drawMapAndUI();
+    grid.innerHTML = state.bag.map((item, idx) => {
+        const r = RARITIES[item.rarity];
+        const curEq = state.equipped[item.slot];
+        // 戰力簡單比較指標
+        const itemScore = item.atk * 3 + item.hp * 0.5 + item.crit * 200;
+        const curScore = curEq ? (curEq.atk * 3 + curEq.hp * 0.5 + curEq.crit * 200) : 0;
+        const isBetter = itemScore > curScore;
 
-    chests.forEach(c => c.draw());
-    groundWeapons.forEach(gw => gw.draw());
+        return `<div class="bg-slate-800/90 border ${r.class} rounded-xl p-2.5 text-xs flex flex-col justify-between">
+            <div>
+                <div class="flex justify-between items-start">
+                    <span class="font-bold">${item.name}</span>
+                    ${isBetter ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 rounded">▲提升</span>' : ''}
+                </div>
+                <div class="text-[10px] text-slate-400 mb-1">Lv.${item.lv} · ${r.name}</div>
+                <div class="text-[11px] text-slate-200 space-y-0.5">
+                    ${item.atk ? `<div>攻擊力 +${item.atk}</div>` : ''}
+                    ${item.hp ? `<div>生命值 +${item.hp}</div>` : ''}
+                    ${item.crit ? `<div>暴擊率 +${Math.round(item.crit*100)}%</div>` : ''}
+                </div>
+            </div>
+            <div class="flex gap-1.5 mt-2 pt-1.5 border-t border-slate-700/60">
+                <button onclick="equipItem(${idx})" class="flex-1 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded font-bold">裝備</button>
+                <button onclick="sellItem(${idx})" class="px-2 py-1 bg-slate-700 hover:bg-rose-600 text-slate-200 rounded">賣出</button>
+            </div>
+        </div>`;
+    }).join('');
+}
 
-    if (Math.random() < 0.006) spawnEnemies();
+function equipItem(bagIndex) {
+    const item = state.bag[bagIndex];
+    if (!item) return;
+    const oldItem = state.equipped[item.slot];
+    state.equipped[item.slot] = item;
+    state.bag.splice(bagIndex, 1);
+    if (oldItem) state.bag.push(oldItem);
+    recalcPlayerStats(false);
+    renderBagModal();
+    showToast(`已裝備【${item.name}】`, 'text-sky-300');
+}
 
-    // 1. 更新並繪製怪物
-    enemies.forEach(e => e.update());
+function sellItem(bagIndex) {
+    const item = state.bag[bagIndex];
+    if (!item) return;
+    const val = Math.floor(item.lv * 12 * RARITIES[item.rarity].mult);
+    state.gold += val;
+    state.bag.splice(bagIndex, 1);
+    renderBagModal();
+    updateHUD();
+    showToast(`出售獲得 ${val} 金幣`, 'text-amber-300');
+}
 
-    // 2. ★ 全域怪物死亡檢查 (徹底解決打不死的 Bug) ★
-    for (let j = enemies.length - 1; j >= 0; j--) {
-        if (enemies[j].hp <= 0) {
-            const e = enemies[j];
-            for (let k = 0; k < 16; k++) {
-                particles.push(new Particle(e.x, e.y - e.h/2, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, e.color, 3, 20));
-            }
-            enemies.splice(j, 1);
-            killCount++;
+function sellTrashEquipment() {
+    let totalGold = 0;
+    state.bag = state.bag.filter(item => {
+        if (item.rarity === 'common' || item.rarity === 'rare') {
+            totalGold += Math.floor(item.lv * 12 * RARITIES[item.rarity].mult);
+            return false;
         }
+        return true;
+    });
+    if (totalGold > 0) {
+        state.gold += totalGold;
+        renderBagModal();
+        updateHUD();
+        showToast(`一鍵出售獲得 ${totalGold} 金幣！`, 'text-amber-300');
+    } else {
+        showToast('沒有可出售的普通或稀有裝備', 'text-slate-400');
     }
+}
 
-    // 3. 子彈與碰撞處理
-    for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.update();
-        b.draw();
+// 3. 渲染技能樹視窗
+function renderSkillsModal() {
+    document.getElementById('skill-free-pts').textContent = state.skillPoints;
+    const list = document.getElementById('skills-list');
+    list.innerHTML = SKILL_DB.map(s => {
+        const curLv = state.skills[s.id] || 0;
+        const canUpgrade = state.skillPoints > 0 && curLv < s.maxLv;
+        return `<div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid ${s.icon} text-xl" style="color: ${s.color}"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-sm text-white">${s.name}</span>
+                        <span class="text-xs px-2 py-0.5 rounded bg-slate-700 text-amber-300">Lv.${curLv} / ${s.maxLv}</span>
+                        ${s.type === 'active' ? `<span class="text-[10px] text-sky-400">MP:${s.mp} · CD:${s.cd}s</span>` : ''}
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">${s.desc}</p>
+                </div>
+            </div>
+            <button onclick="upgradeSkill('${s.id}')" ${!canUpgrade ? 'disabled' : ''} class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shrink-0">
+                ${curLv === 0 ? '學習' : '升級'}
+            </button>
+        </div>`;
+    }).join('');
+}
 
-        if (!b.isEnemy) {
-            for (let j = 0; j < enemies.length; j++) {
-                const e = enemies[j];
-                const enemyBox = { x: e.x - e.w/2, y: e.y - e.h, w: e.w, h: e.h };
+function upgradeSkill(skillId) {
+    const skill = SKILL_DB.find(s => s.id === skillId);
+    const curLv = state.skills[skillId] || 0;
+    if (state.skillPoints <= 0 || curLv >= skill.maxLv) return;
+    state.skillPoints--;
+    state.skills[skillId] = curLv + 1;
+    recalcPlayerStats(false);
+    renderSkillsModal();
+    showToast(`技能【${skill.name}】提升至 Lv.${curLv + 1}！`, 'text-sky-300');
+}
 
-                if (checkLineRectCollision(b.prevX, b.prevY, b.x, b.y, enemyBox.x, enemyBox.y, enemyBox.w, enemyBox.h)) {
-                    e.takeDamage(b.damage, b.vx > 0 ? 1 : -1);
-                    bullets.splice(i, 1);
-                    break;
-                }
-            }
-        } else {
-            [player1, player2].forEach(p => {
-                if (p && p.hp > 0) {
-                    const pBox = { x: p.x - p.w/2, y: p.y - p.h, w: p.w, h: p.h };
-                    if (checkLineRectCollision(b.prevX, b.prevY, b.x, b.y, pBox.x, pBox.y, pBox.w, pBox.h)) {
-                        p.hp -= b.damage;
-                        for (let k = 0; k < 6; k++) {
-                            particles.push(new Particle(p.x, p.y - p.h/2, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, '#e74c3c', 2, 15));
-                        }
-                        bullets.splice(i, 1);
-                    }
-                }
-            });
-        }
+// 4. 渲染寵物視窗
+function renderPetsModal() {
+    const list = document.getElementById('pets-list');
+    list.innerHTML = state.pets.map(pet => {
+        const info = PET_TYPES.find(t => t.id === pet.typeId);
+        const isEquipped = pet.uid === state.activePetUid;
+        const needExp = getPetExpNeeded(pet.lv);
+        return `<div class="bg-slate-800/80 p-3 rounded-xl border ${isEquipped ? 'border-pink-500' : 'border-slate-700'} flex justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-slate-900 flex items-center justify-center text-2xl">${info.icon}</div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-sm text-white">${info.name}</span>
+                        <span class="text-xs px-2 py-0.5 rounded bg-pink-950 text-pink-300 border border-pink-700/50">Lv.${pet.lv} · ${info.role}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${info.desc}</p>
+                    <div class="text-[10px] text-slate-500 mt-0.5">經驗值: ${pet.exp} / ${needExp}</div>
+                </div>
+            </div>
+            <button onclick="selectActivePet('${pet.uid}')" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${isEquipped ? 'bg-pink-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}">
+                ${isEquipped ? '出戰中' : '設為出戰'}
+            </button>
+        </div>`;
+    }).join('');
+}
 
-        if (b && b.life <= 0) bullets.splice(i, 1);
+function selectActivePet(uid) {
+    state.activePetUid = uid;
+    recalcPlayerStats(false);
+    renderPetsModal();
+    showToast('已更換出戰幻獸夥伴！', 'text-pink-300');
+}
+
+function hatchPetEgg() {
+    if (state.gold < 300) {
+        showToast('金幣不足 300！', 'text-rose-400');
+        return;
     }
+    state.gold -= 300;
+    const pick = PET_TYPES[Math.floor(Math.random() * PET_TYPES.length)];
+    const newPet = {
+        uid: 'pet_' + Date.now(),
+        typeId: pick.id,
+        lv: 1,
+        exp: 0
+    };
+    state.pets.push(newPet);
+    renderPetsModal();
+    updateHUD();
+    showToast(`🎉 成功孵化出【${pick.name}】！`, 'text-pink-300');
+}
 
-    const is1PDead = player1.hp <= 0;
-    const is2PDead = gameMode === 2 ? (player2.hp <= 0) : true;
-    if (is1PDead && is2PDead) {
-        gameState = 'GAMEOVER';
+// 5. 渲染轉生祭壇視窗
+function renderRebirthModal() {
+    document.getElementById('rb-count').textContent = `${state.rebirthCount} 次`;
+    document.getElementById('rb-bonus').textContent = `+${state.rebirthCount * 25}% 全屬性`;
+
+    const canRebirth = state.lv >= 10;
+    const rewardCrystals = canRebirth ? Math.floor((state.lv - 8) * 1.5) : 0;
+    document.getElementById('rb-preview').textContent = canRebirth ? `預計獲得 ${rewardCrystals} 靈魂水晶` : '需達到 Lv.10 才可轉生';
+
+    const btn = document.getElementById('btn-do-rebirth');
+    btn.disabled = !canRebirth;
+
+    const list = document.getElementById('rebirth-talents-list');
+    list.innerHTML = REBIRTH_TALENTS.map(t => {
+        const curLv = state.rebirthTalents[t.id] || 0;
+        const cost = t.costBase + Math.floor(curLv / 3);
+        const canBuy = state.crystals >= cost && curLv < t.maxLv;
+        return `<div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
+            <div>
+                <div class="font-bold text-xs text-purple-300">${t.name} <span class="text-white">(Lv.${curLv}/${t.maxLv})</span></div>
+                <div class="text-[11px] text-slate-400">${t.desc}</div>
+            </div>
+            <button onclick="upgradeRebirthTalent('${t.id}', ${cost})" ${!canBuy ? 'disabled' : ''} class="px-3 py-1 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg">
+                <i class="fa-solid fa-gem mr-1"></i>${cost}
+            </button>
+        </div>`;
+    }).join('');
+}
+
+function performRebirth() {
+    if (state.lv < 10) return;
+    const rewardCrystals = Math.floor((state.lv - 8) * 1.5);
+    state.crystals += rewardCrystals;
+    state.rebirthCount++;
+    state.lv = 1;
+    state.exp = 0;
+    state.stats = { str: 5, agi: 5, vit: 5, int: 5 };
+    state.statPoints = 5 + state.rebirthCount * 3; // 每次轉生額外贈送初始屬性點
+
+    player.x = ZONES.village.spawnX;
+    player.y = ZONES.village.spawnY;
+    recalcPlayerStats(true);
+    renderRebirthModal();
+    saveGame(false);
+    spawnParticles(player.x, player.y, '#c084fc', 40);
+    showToast(`✨ 輪迴轉生成功！獲得 ${rewardCrystals} 顆靈魂水晶！`, 'text-purple-300');
+}
+
+function upgradeRebirthTalent(id, cost) {
+    if (state.crystals < cost) return;
+    state.crystals -= cost;
+    state.rebirthTalents[id]++;
+    recalcPlayerStats(false);
+    renderRebirthModal();
+    showToast('永恆轉生天賦已強化！', 'text-purple-300');
+}
+
+// 6. 渲染商店與傳送視窗
+function renderShopModal() {
+    const tpList = document.getElementById('teleport-list');
+    tpList.innerHTML = Object.values(ZONES).map(z => `
+        <button onclick="teleportTo('${z.id}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-left transition flex justify-between items-center">
+            <div>
+                <div class="font-bold text-xs text-white">${z.name}</div>
+                <div class="text-[10px] text-emerald-400">${z.lvRange}</div>
+            </div>
+            <i class="fa-solid fa-location-arrow text-sky-400"></i>
+        </button>
+    `).join('');
+}
+
+function teleportTo(zoneId) {
+    const z = ZONES[zoneId];
+    if (!z) return;
+    player.x = z.spawnX;
+    player.y = z.spawnY;
+    player.targetPos = null;
+    petEntity.x = player.x - 30;
+    petEntity.y = player.y;
+    closeAllModals();
+    spawnParticles(player.x, player.y, '#38bdf8', 25);
+    showToast(`已傳送至【${z.name}】`, 'text-sky-300');
+}
+
+function buyPotion() {
+    if (state.gold < 50) {
+        showToast('金幣不足 50！', 'text-rose-400');
+        return;
     }
+    state.gold -= 50;
+    recalcPlayerStats(true);
+    showToast('已購買生命女神祝福，狀態全滿！', 'text-emerald-400');
+}
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-        particles[i].update(); particles[i].draw();
-        if (particles[i].life <= 0) particles.splice(i, 1);
+function buyMysteryBox() {
+    if (state.gold < 250) {
+        showToast('金幣不足 250！', 'text-rose-400');
+        return;
     }
+    if (state.bag.length >= 30) {
+        showToast('裝備背包已滿，請先清理背包！', 'text-rose-400');
+        return;
+    }
+    state.gold -= 250;
+    const roll = Math.random();
+    const rarity = roll < 0.25 ? 'legendary' : (roll < 0.65 ? 'epic' : 'rare');
+    const eq = generateEquipment(state.lv, rarity);
+    state.bag.push(eq);
+    updateHUD();
+    showToast(`🎁 開出【${RARITIES[rarity].name}】${eq.name}！已放入背包。`, RARITIES[rarity].class.split(' ')[1]);
+}
 
-    enemies.forEach(e => e.draw());
+// ================= 輸入事件監聽 (鍵盤與滑鼠/觸控) =================
+window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
 
-    player1.update(); player1.draw();
-    if (player2) { player2.update(); player2.draw(); }
+    if (k === ' ') {
+        e.preventDefault();
+        playerBasicAttack();
+    } else if (k === '1') castSkill('whirlwind');
+    else if (k === '2') castSkill('fireball');
+    else if (k === '3') castSkill('heal_light');
+    else if (k === '4') castSkill('wind_step');
+    else if (k === 'f') triggerInteraction();
+    else if (k === 'escape') closeAllModals();
+});
+
+window.addEventListener('keyup', e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+// 點擊畫布移動或攻擊
+canvas.addEventListener('pointerdown', e => {
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    // 轉換為世界座標
+    const worldX = clickX + (player.x - width / 2);
+    const worldY = clickY + (player.y - height / 2);
+
+    player.targetPos = {
+        x: Math.max(25, Math.min(WORLD_SIZE - 25, worldX)),
+        y: Math.max(25, Math.min(WORLD_SIZE - 25, worldY))
+    };
+});
+
+// 點擊小地圖快速移動
+miniCanvas.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    const rect = miniCanvas.getBoundingClientRect();
+    const scale = WORLD_SIZE / miniCanvas.width;
+    const wx = (e.clientX - rect.left) * scale;
+    const wy = (e.clientY - rect.top) * scale;
+    player.targetPos = {
+        x: Math.max(25, Math.min(WORLD_SIZE - 25, wx)),
+        y: Math.max(25, Math.min(WORLD_SIZE - 25, wy))
+    };
+});
+
+// ================= 啟動遊戲循環 =================
+function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
 
     requestAnimationFrame(gameLoop);
 }
 
-gameLoop();
+window.onload = function () {
+    loadGame();
+    initSkillHotbar();
+    maintainMonsters();
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+    showToast('歡迎來到《幻境傳說》！使用 WASD 或點擊畫面開始探索！', 'text-amber-300');
+};
 </script>
-
 </body>
 </html>
