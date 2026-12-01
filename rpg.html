@@ -144,7 +144,7 @@
         <!-- 右上角：小地圖與系統按鈕 -->
         <div class="flex flex-col items-end gap-2 pointer-events-auto">
             <div class="glass-panel p-1.5 rounded-xl shadow-lg relative">
-                <canvas id="minimapCanvas" width="150" height="100" class="rounded-lg bg-slate-900 border border-slate-700"></canvas>
+                <canvas id="minimapCanvas" width="160" height="120" class="rounded-lg bg-slate-900 border border-slate-700"></canvas>
                 <div class="text-[10px] text-center text-slate-400 mt-1">點擊地圖或使用 WASD 移動</div>
             </div>
             <div class="flex gap-1.5">
@@ -319,14 +319,14 @@
         </div>
 
         <!-- 6. 商店與快速傳送視窗 -->
-        <div id="modal-shop" class="hidden glass-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl">
+        <div id="modal-shop" class="hidden glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[88vh] flex flex-col">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
                 <h2 class="text-lg font-bold text-yellow-300"><i class="fa-solid fa-store mr-2"></i>冒險者補給與傳送陣</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="my-3 space-y-2">
-                <div class="text-xs font-bold text-slate-400">快捷傳送陣 (六大無縫區域)</div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="teleport-list"></div>
+            <div class="my-3 space-y-2 overflow-y-auto pr-1 flex-1">
+                <div class="text-xs font-bold text-slate-400">快捷傳送陣 (十二大無縫探索區域)</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2" id="teleport-list"></div>
             </div>
             <div class="my-3 pt-3 border-t border-slate-700 space-y-2">
                 <div class="text-xs font-bold text-slate-400">補給與神秘裝備箱</div>
@@ -442,9 +442,9 @@ const miniCtx = miniCanvas.getContext('2d');
 
 let width = window.innerWidth;
 let height = window.innerHeight;
-// 世界地圖常數 (3x2 六大區域，總寬度 3600 x 高度 2400)
-const WORLD_W = 3600;
-const WORLD_H = 2400;
+// 世界地圖常數 (4x3 十二大區域，總寬度 4800 x 高度 3600)
+const WORLD_W = 4800;
+const WORLD_H = 3600;
 const ZONE_SIZE = 1200;
 const ATTACK_RANGE = 82; // 統一普攻與自動索敵攻擊半徑
 const MAGNET_RANGE = 260; // 寵物自動拾取磁吸半徑
@@ -453,7 +453,7 @@ const MAX_PETS = 12; // 寵物持有上限
 const SAVE_KEY = 'fantasy_rpg_save_v3';
 const SAVE_VERSION = 3;
 
-// 六大區域定義 (3x2 網格)
+// 十二大區域定義 (4x3 網格)
 const ZONES = {
     village: {
         id: 'village', name: '晨曦安全村莊', lvRange: '安全區',
@@ -473,6 +473,12 @@ const ZONES = {
         bg: '#172033', grid: '#1e2942', spawnX: 2650, spawnY: 600,
         monsterTypes: ['forest_goblin', 'shadow_treant', 'treant_lord']
     },
+    glacier: {
+        id: 'glacier', name: '極寒永凍冰原', lvRange: 'Lv.85 - 105',
+        xMin: 3600, xMax: 4800, yMin: 0, yMax: 1200,
+        bg: '#122c3d', grid: '#193b52', spawnX: 3850, spawnY: 600,
+        monsterTypes: ['frost_elemental', 'ice_yeti', 'glacier_dragon']
+    },
     volcano: {
         id: 'volcano', name: '煉獄熔岩地帶', lvRange: 'Lv.18 - 35',
         xMin: 0, xMax: 1200, yMin: 1200, yMax: 2400,
@@ -486,10 +492,40 @@ const ZONES = {
         monsterTypes: ['void_stalker', 'chaos_beholder', 'abyss_destroyer']
     },
     celestial_temple: {
-        id: 'celestial_temple', name: '神域永恆聖殿', lvRange: 'Lv.55+',
+        id: 'celestial_temple', name: '神域永恆聖殿', lvRange: 'Lv.55 - 85',
         xMin: 2400, xMax: 3600, yMin: 1200, yMax: 2400,
         bg: '#2c2514', grid: '#3b321b', spawnX: 2650, spawnY: 1450,
         monsterTypes: ['fallen_seraph', 'astral_colossus', 'god_king_phantom']
+    },
+    desert_ruins: {
+        id: 'desert_ruins', name: '黃昏沙海遺跡', lvRange: 'Lv.105 - 130',
+        xMin: 3600, xMax: 4800, yMin: 1200, yMax: 2400,
+        bg: '#332414', grid: '#45311b', spawnX: 3850, spawnY: 1450,
+        monsterTypes: ['dune_scorpion', 'anubis_guard', 'pharaoh_king']
+    },
+    sunken_atlantis: {
+        id: 'sunken_atlantis', name: '深海亞特蘭提斯', lvRange: 'Lv.130 - 155',
+        xMin: 0, xMax: 1200, yMin: 2400, yMax: 3600,
+        bg: '#0f2933', grid: '#153845', spawnX: 600, spawnY: 2650,
+        monsterTypes: ['abyssal_naga', 'kraken_tentacle', 'poseidon_avatar']
+    },
+    dragon_graveyard: {
+        id: 'dragon_graveyard', name: '遠古龍族墓地', lvRange: 'Lv.155 - 185',
+        xMin: 1200, xMax: 2400, yMin: 2400, yMax: 3600,
+        bg: '#241c24', grid: '#332733', spawnX: 1450, spawnY: 2650,
+        monsterTypes: ['bone_drake', 'necromancer_lich', 'undead_bahamut']
+    },
+    chaos_nebula: {
+        id: 'chaos_nebula', name: '星界混沌星雲', lvRange: 'Lv.185 - 215',
+        xMin: 2400, xMax: 3600, yMin: 2400, yMax: 3600,
+        bg: '#1c1338', grid: '#271b4d', spawnX: 2650, spawnY: 2650,
+        monsterTypes: ['star_devourer', 'nebula_titan', 'cosmic_architect']
+    },
+    origin_throne: {
+        id: 'origin_throne', name: '創世神話王座', lvRange: 'Lv.215+',
+        xMin: 3600, xMax: 4800, yMin: 2400, yMax: 3600,
+        bg: '#361926', grid: '#4a2234', spawnX: 3850, spawnY: 2650,
+        monsterTypes: ['omega_valkyrie', 'eternal_judicator', 'origin_creator']
     }
 };
 
@@ -527,13 +563,15 @@ function buildWorldBackgroundCache() {
         bgCacheCtx.fillText(`${zone.name} (${zone.lvRange})`, (zone.xMin + zone.xMax) / 2, (zone.yMin + zone.yMax) / 2);
     });
 
-    // 3x2 區域交界線
+    // 4x3 區域交界線
     bgCacheCtx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
     bgCacheCtx.lineWidth = 4;
     bgCacheCtx.beginPath();
     bgCacheCtx.moveTo(1200, 0); bgCacheCtx.lineTo(1200, WORLD_H);
     bgCacheCtx.moveTo(2400, 0); bgCacheCtx.lineTo(2400, WORLD_H);
+    bgCacheCtx.moveTo(3600, 0); bgCacheCtx.lineTo(3600, WORLD_H);
     bgCacheCtx.moveTo(0, 1200); bgCacheCtx.lineTo(WORLD_W, 1200);
+    bgCacheCtx.moveTo(0, 2400); bgCacheCtx.lineTo(WORLD_W, 2400);
     bgCacheCtx.stroke();
 }
 buildWorldBackgroundCache();
@@ -566,7 +604,31 @@ const MONSTER_DB = {
 
     fallen_seraph: { name: '墮落熾天使', lv: 58, hp: 22000, atk: 980, def: 350, exp: 5400, gold: 2500, color: '#fde047', radius: 28, speed: 105, boss: false },
     astral_colossus: { name: '星界巨神兵', lv: 68, hp: 44000, atk: 1480, def: 520, exp: 9800, gold: 4600, color: '#38bdf8', radius: 35, speed: 70, boss: false },
-    god_king_phantom: { name: '【首領】創世神王幻影', lv: 80, hp: 165000, atk: 2650, def: 920, exp: 42000, gold: 21000, color: '#f59e0b', radius: 54, speed: 88, boss: true }
+    god_king_phantom: { name: '【首領】創世神王幻影', lv: 80, hp: 165000, atk: 2650, def: 920, exp: 42000, gold: 21000, color: '#f59e0b', radius: 54, speed: 88, boss: true },
+
+    frost_elemental: { name: '極寒冰霜精靈', lv: 88, hp: 92000, atk: 2400, def: 850, exp: 19500, gold: 8800, color: '#7dd3fc', radius: 27, speed: 95, boss: false },
+    ice_yeti: { name: '冰原暴雪巨獸', lv: 96, hp: 175000, atk: 3450, def: 1200, exp: 34000, gold: 15000, color: '#bae6fd', radius: 36, speed: 74, boss: false },
+    glacier_dragon: { name: '【首領】永凍冰霜巨龍', lv: 105, hp: 640000, atk: 6200, def: 2100, exp: 135000, gold: 64000, color: '#0284c7', radius: 56, speed: 86, boss: true },
+
+    dune_scorpion: { name: '沙海劇毒巨蠍', lv: 112, hp: 320000, atk: 5200, def: 1850, exp: 62000, gold: 28000, color: '#fbbf24', radius: 29, speed: 104, boss: false },
+    anubis_guard: { name: '阿努比斯神殿守衛', lv: 120, hp: 580000, atk: 7400, def: 2600, exp: 105000, gold: 48000, color: '#d97706', radius: 34, speed: 88, boss: false },
+    pharaoh_king: { name: '【首領】不朽太陽法老王', lv: 130, hp: 2100000, atk: 13200, def: 4500, exp: 410000, gold: 195000, color: '#f59e0b', radius: 56, speed: 84, boss: true },
+
+    abyssal_naga: { name: '深海潮汐娜迦', lv: 138, hp: 1150000, atk: 11800, def: 4100, exp: 195000, gold: 88000, color: '#2dd4bf', radius: 30, speed: 108, boss: false },
+    kraken_tentacle: { name: '克拉肯深淵巨觸', lv: 146, hp: 2050000, atk: 16500, def: 5800, exp: 330000, gold: 148000, color: '#0d9488', radius: 38, speed: 72, boss: false },
+    poseidon_avatar: { name: '【首領】海皇波賽頓化身', lv: 155, hp: 7500000, atk: 29500, def: 9800, exp: 1280000, gold: 590000, color: '#06b6d4', radius: 58, speed: 90, boss: true },
+
+    bone_drake: { name: '骸骨冥界飛龍', lv: 164, hp: 4200000, atk: 26000, def: 9200, exp: 640000, gold: 285000, color: '#cbd5e1', radius: 33, speed: 102, boss: false },
+    necromancer_lich: { name: '滅世巫妖大法師', lv: 174, hp: 7400000, atk: 36500, def: 12800, exp: 1080000, gold: 480000, color: '#c084fc', radius: 32, speed: 85, boss: false },
+    undead_bahamut: { name: '【首領】冥龍王巴哈姆特', lv: 185, hp: 26500000, atk: 64000, def: 21500, exp: 4100000, gold: 1850000, color: '#9333ea', radius: 60, speed: 92, boss: true },
+
+    star_devourer: { name: '吞星虛空魔獸', lv: 194, hp: 14800000, atk: 58000, def: 20000, exp: 2050000, gold: 920000, color: '#818cf8', radius: 34, speed: 112, boss: false },
+    nebula_titan: { name: '星雲泰坦巨像', lv: 204, hp: 26000000, atk: 81000, def: 28000, exp: 3450000, gold: 1550000, color: '#6366f1', radius: 42, speed: 78, boss: false },
+    cosmic_architect: { name: '【首領】星界構築者歐米茄', lv: 215, hp: 92000000, atk: 142000, def: 48000, exp: 13200000, gold: 5900000, color: '#4f46e5', radius: 62, speed: 94, boss: true },
+
+    omega_valkyrie: { name: '終焉神罰女武神', lv: 225, hp: 52000000, atk: 135000, def: 46000, exp: 6800000, gold: 3100000, color: '#f472b6', radius: 34, speed: 118, boss: false },
+    eternal_judicator: { name: '永恆律法裁決者', lv: 235, hp: 92000000, atk: 188000, def: 64000, exp: 11500000, gold: 5200000, color: '#fb7185', radius: 40, speed: 96, boss: false },
+    origin_creator: { name: '【終極首領】原初創世神', lv: 250, hp: 320000000, atk: 330000, def: 110000, exp: 45000000, gold: 21000000, color: '#e11d48', radius: 66, speed: 98, boss: true }
 };
 
 // 寵物種類資料庫 (完全資料驅動 bonus 屬性)
