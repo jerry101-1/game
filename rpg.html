@@ -1205,9 +1205,47 @@ function renderSkillsModal() {
                     <p class="text-[11px] text-slate-400 mt-0.5">${s.desc}</p>
                 </div>
             </div>
-            <button onclick="upgradeSkill('${s.id}')" ${!canUp ? 'disabled' : ''} class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg transition">${lv === 0 ? '學習' : '升級'}</button>
+            <div class="flex gap-1.5 shrink-0">
+                <button onclick="upgradeSkill('${s.id}')" ${!canUp ? 'disabled' : ''} class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg transition">${lv === 0 ? '學習' : '升級'}</button>
+                <button onclick="upgradeSkill('${s.id}', true)" ${!canUp ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-30 text-slate-900 text-xs font-black rounded-lg shadow transition">MAX</button>
+            </div>
         </div>`;
     }).join('');
+}
+
+function upgradeSkill(skillId, isMax = false) {
+    const maxLv = getMaxSkillLv();
+    const curLv = state.skills[skillId] || 0;
+    if (state.skillPoints <= 0 || curLv >= maxLv) return;
+
+    let upAmount = 1;
+    if (isMax) upAmount = Math.min(state.skillPoints, maxLv - curLv);
+
+    state.skillPoints -= upAmount;
+    state.skills[skillId] = curLv + upAmount;
+    sfx.playLoot();
+    recalcPlayerStats(false);
+    renderSkillsModal();
+}
+
+// 這裡也順便補上 MAX 昇華（按鈕在 HTML 裡面，稍後說明）
+function convertSkillPoints(isMax = false) {
+    if (state.skillPoints < 5) { showToast('需要 5 點技能點才能昇華！', 'text-rose-400'); return; }
+    
+    let times = 1;
+    if (isMax) times = Math.floor(state.skillPoints / 5);
+
+    state.skillPoints -= times * 5;
+    state.crystals += times * 1;
+    state.stats.str += times * 2;
+    state.stats.agi += times * 2;
+    state.stats.vit += times * 2;
+    state.stats.int += times * 2;
+
+    sfx.playRebirth();
+    recalcPlayerStats(false);
+    renderSkillsModal();
+    showToast(`✨ 昇華成功！執行 ${times} 次，獲得 ${times} 水晶與全屬性 +${times * 2}`, 'text-purple-300');
 }
 
 function upgradeSkill(skillId) {
@@ -1269,11 +1307,38 @@ function renderRebirthModal() {
         const canBuy = state.crystals >= cost && curLv < t.maxLv;
         return `<div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs text-purple-300">${t.name} <span class="text-white">(Lv.${curLv}/${t.maxLv})</span></div><div class="text-[11px] text-slate-400 mt-0.5">${t.desc}</div></div>
-            <button onclick="upgradeRebirthTalent('${t.id}', ${cost})" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shadow shrink-0 ml-2"><i class="fa-solid fa-gem mr-1"></i>${cost}</button>
+            <div class="flex gap-1.5 shrink-0 ml-2">
+                <button onclick="upgradeRebirthTalent('${t.id}', ${cost})" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shadow"><i class="fa-solid fa-gem mr-1"></i>${cost}</button>
+                <button onclick="upgradeRebirthTalent('${t.id}', 0, true)" ${curLv >= t.maxLv || state.crystals < (t.costBase + Math.floor(curLv/3)) ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-30 text-slate-900 text-xs font-black rounded-lg shadow transition">MAX</button>
+            </div>
         </div>`;
     }).join('');
 }
 
+function upgradeRebirthTalent(id, cost, isMax = false) {
+    const t = REBIRTH_TALENTS.find(x => x.id === id);
+    let curLv = state.rebirthTalents[id] || 0;
+    let upgraded = false;
+
+    while (curLv < t.maxLv) {
+        const currentCost = t.costBase + Math.floor(curLv / 3);
+        if (state.crystals >= currentCost) {
+            state.crystals -= currentCost;
+            state.rebirthTalents[id]++;
+            curLv++;
+            upgraded = true;
+            if (!isMax) break; // 如果不是 MAX，點一次就跳出
+        } else {
+            break; // 水晶不足，停止升級
+        }
+    }
+
+    if (upgraded) {
+        sfx.playLoot();
+        recalcPlayerStats(false);
+        renderRebirthModal();
+    }
+}
 function performRebirth() {
     if (state.lv < 10) return;
     const crystals = Math.floor((state.lv - 8) * 1.5);
@@ -1283,12 +1348,6 @@ function performRebirth() {
     recalcPlayerStats(true); renderRebirthModal(); saveGame(false);
     sfx.playRebirth(); triggerScreenShake(10); spawnParticles(player.x, player.y, '#c084fc', 50);
     showToast(`✨ 轉生成功！獲得 ${crystals} 顆靈魂水晶！`, 'text-purple-300');
-}
-
-function upgradeRebirthTalent(id, cost) {
-    if (state.crystals < cost) return;
-    state.crystals -= cost; state.rebirthTalents[id]++;
-    sfx.playLoot(); recalcPlayerStats(false); renderRebirthModal();
 }
 
 function renderShopModal() {
