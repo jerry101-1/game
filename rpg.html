@@ -918,8 +918,10 @@ function recalcPlayerStats(fullRestore = false) {
     player.def = Math.floor((3 + state.lv * 1.5 + vit * 1.5 + agi * 1.2) * rbMult);
     player.crit = Math.min(0.85, 0.05 + agi * 0.004 + eqCrit + petCrit);
 
-    const windBonus = player.windStepTimer > 0 ? (1.5 + (state.skills.wind_step || 1) * 0.05) : 1.0;
-    player.speed = Math.floor((215 + agi * 1.5 + petSpd) * windBonus);
+    const windBonus = player.windStepTimer > 0 ? Math.min(1.85, 1.35 + (state.skills.wind_step || 1) * 0.02) : 1.0;
+    const rawSpdBonus = agi * 1.2 + Math.min(160, petSpd * 0.6);
+    const cappedSpdBonus = 240 * (rawSpdBonus / (rawSpdBonus + 300));
+    player.speed = Math.min(560, Math.floor((215 + cappedSpdBonus) * windBonus));
     player.attackCooldown = Math.max(0.14, (0.55 * hasteMult) / windBonus);
 
     if (fullRestore) {
