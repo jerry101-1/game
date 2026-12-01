@@ -1228,6 +1228,7 @@ function upgradeSkill(skillId, isMax = false) {
     renderSkillsModal();
 }
 
+
 // 這裡也順便補上 MAX 昇華（按鈕在 HTML 裡面，稍後說明）
 function convertSkillPoints(isMax = false) {
     if (state.skillPoints < 5) { showToast('需要 5 點技能點才能昇華！', 'text-rose-400'); return; }
@@ -1308,14 +1309,14 @@ function renderRebirthModal() {
         return `<div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs text-purple-300">${t.name} <span class="text-white">(Lv.${curLv}/${t.maxLv})</span></div><div class="text-[11px] text-slate-400 mt-0.5">${t.desc}</div></div>
             <div class="flex gap-1.5 shrink-0 ml-2">
-                <button onclick="upgradeRebirthTalent('${t.id}', ${cost})" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shadow"><i class="fa-solid fa-gem mr-1"></i>${cost}</button>
-                <button onclick="upgradeRebirthTalent('${t.id}', 0, true)" ${curLv >= t.maxLv || state.crystals < (t.costBase + Math.floor(curLv/3)) ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-30 text-slate-900 text-xs font-black rounded-lg shadow transition">MAX</button>
+                <button onclick="upgradeRebirthTalent('${t.id}')" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shadow">強化</button>
+                <button onclick="upgradeRebirthTalent('${t.id}', true)" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-30 text-slate-900 text-xs font-black rounded-lg shadow transition">MAX</button>
             </div>
         </div>`;
     }).join('');
 }
 
-function upgradeRebirthTalent(id, cost, isMax = false) {
+function upgradeRebirthTalent(id, isMax = false) {
     const t = REBIRTH_TALENTS.find(x => x.id === id);
     let curLv = state.rebirthTalents[id] || 0;
     let upgraded = false;
