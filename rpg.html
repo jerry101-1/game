@@ -1248,18 +1248,10 @@ function convertSkillPoints(isMax = false) {
     renderSkillsModal();
     showToast(`✨ 昇華成功！執行 ${times} 次，獲得 ${times} 水晶與全屬性 +${times * 2}`, 'text-purple-300');
 }
-
 function upgradeSkill(skillId) {
     const maxLv = getMaxSkillLv(), curLv = state.skills[skillId] || 0;
     if (state.skillPoints <= 0 || curLv >= maxLv) return;
     state.skillPoints--; state.skills[skillId] = curLv + 1; sfx.playLoot(); recalcPlayerStats(false); renderSkillsModal();
-}
-
-function convertSkillPoints() {
-    if (state.skillPoints < 5) { showToast('需要 5 點技能點才能昇華！', 'text-rose-400'); return; }
-    state.skillPoints -= 5; state.crystals += 1;
-    state.stats.str += 2; state.stats.agi += 2; state.stats.vit += 2; state.stats.int += 2;
-    sfx.playRebirth(); recalcPlayerStats(false); renderSkillsModal(); showToast('✨ 技能點昇華成功！獲得 1 水晶 + 全屬性 +2', 'text-purple-300');
 }
 
 function renderPetsModal() {
