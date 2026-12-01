@@ -148,266 +148,214 @@
                 <div class="text-[10px] text-center text-slate-400 mt-1">點擊地圖或使用 WASD 移動</div>
             </div>
             <div class="flex gap-1.5">
-                <button onclick="openModal('modal-rebirth')" class="glass-panel hover:bg-purple-900/50 text-purple-300 border-purple-500/40 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow transition flex items-center gap-1">
-                    <i class="fa-solid fa-dharmachakra"></i> 轉生祭壇
+                <button onclick="openModal('modal-rebirth')" class="glass-panel hover:bg-purple-900/60 text-purple-300 border-purple-500/40 px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow">
+                    <i class="fa-solid fa-hurricane mr-1"></i>轉生祭壇
                 </button>
-                <button onclick="saveGame(true)" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs shadow transition" title="手動存檔">
+                <button onclick="saveGame(true)" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow" title="手動存檔">
                     <i class="fa-solid fa-floppy-disk"></i>
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- 快捷互動提示 (靠近 NPC / 傳送門時顯示) -->
-    <div id="interact-prompt" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-24 glass-panel px-4 py-2 rounded-full border-amber-400/60 text-amber-300 text-sm font-bold shadow-xl pointer-events-auto cursor-pointer animate-bounce z-10" onclick="triggerInteraction()">
-        <i class="fa-solid fa-hand-pointer mr-1.5"></i><span id="interact-text">點擊互動 (F)</span>
+    <!-- 中央互動提示 (靠近村莊建築時顯示) -->
+    <div id="interact-prompt" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-20 z-10 pointer-events-auto">
+        <button onclick="triggerInteraction()" class="glass-panel px-4 py-2 rounded-full border-2 border-amber-400 text-amber-200 font-bold text-sm shadow-xl animate-bounce flex items-center gap-2">
+            <i class="fa-solid fa-hand-pointer"></i>
+            <span id="interact-text">按 F 或點擊互動</span>
+        </button>
     </div>
 
-    <!-- 底部操作列：技能快捷鍵 & 系統選單 -->
-    <div class="absolute bottom-3 left-0 right-0 px-3 flex flex-col sm:flex-row justify-between items-center gap-2 pointer-events-none z-10">
-        <!-- 左側/上方：主動技能快捷鍵 (1-4) + 普攻 -->
-        <div class="glass-panel p-2 rounded-2xl flex items-center gap-2 pointer-events-auto shadow-xl">
-            <button onclick="playerBasicAttack()" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-500 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition" title="普通攻擊 (空白鍵)">
+    <!-- 浮動通知區 (Toast) -->
+    <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+    <!-- 底部技能快捷欄 & 系統選單 -->
+    <div class="absolute bottom-0 left-0 right-0 p-3 flex flex-col sm:flex-row justify-between items-center gap-2 pointer-events-none z-10">
+        <!-- 左下：主動技能欄 -->
+        <div class="glass-panel p-2 rounded-2xl pointer-events-auto flex items-center gap-2 shadow-xl">
+            <button onclick="playerBasicAttack()" class="w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center relative active:scale-95 transition" title="普通攻擊 (空白鍵)">
                 <i class="fa-solid fa-sword text-slate-200 text-lg"></i>
                 <span class="text-[10px] text-slate-400 font-bold mt-0.5">空白</span>
             </button>
-            <div id="skill-hotbar" class="flex items-center gap-2">
-                <!-- 技能按鈕由 JS 動態生成 -->
-            </div>
+            <div id="skill-hotbar" class="flex items-center gap-2"></div>
         </div>
 
-        <!-- 右側/下方：功能選單按鈕 -->
-        <div class="glass-panel p-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 pointer-events-auto shadow-xl">
-            <button onclick="openModal('modal-stats')" class="relative px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+        <!-- 右下：功能面板按鈕列 -->
+        <div class="glass-panel p-2 rounded-2xl pointer-events-auto flex items-center gap-1.5 sm:gap-2 shadow-xl">
+            <button onclick="openModal('modal-stats')" class="relative px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center transition">
                 <i class="fa-solid fa-user-plus text-emerald-400 text-base"></i>
-                <span>屬性</span>
-                <span id="badge-stat-pts" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold animate-pulse">0</span>
+                <span class="text-[11px] font-bold mt-0.5">屬性</span>
+                <span id="badge-stat-pts" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">0</span>
             </button>
-            <button onclick="openModal('modal-bag')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+            <button onclick="openModal('modal-bag')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center transition">
                 <i class="fa-solid fa-suitcase text-amber-400 text-base"></i>
-                <span>裝備背包</span>
+                <span class="text-[11px] font-bold mt-0.5">裝備背包</span>
             </button>
-            <button onclick="openModal('modal-skills')" class="relative px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
-                <i class="fa-solid fa-book-sparkles text-sky-400 text-base"></i>
-                <span>技能樹</span>
-                <span id="badge-skill-pts" class="hidden absolute -top-1.5 -right-1.5 bg-sky-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold">0</span>
+            <button onclick="openModal('modal-skills')" class="relative px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center transition">
+                <i class="fa-solid fa-wand-magic-sparkles text-sky-400 text-base"></i>
+                <span class="text-[11px] font-bold mt-0.5">技能樹</span>
+                <span id="badge-skill-pts" class="hidden absolute -top-1.5 -right-1.5 bg-sky-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">0</span>
             </button>
-            <button onclick="openModal('modal-pets')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
-                <i class="fa-solid fa-dragon text-pink-400 text-base"></i>
-                <span>寵物</span>
+            <button onclick="openModal('modal-pets')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center transition">
+                <i class="fa-solid fa-paw text-pink-400 text-base"></i>
+                <span class="text-[11px] font-bold mt-0.5">寵物</span>
             </button>
-            <button onclick="openModal('modal-shop')" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-bold text-slate-200 flex flex-col items-center gap-1 transition">
+            <button onclick="openModal('modal-shop')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex flex-col items-center transition">
                 <i class="fa-solid fa-store text-yellow-300 text-base"></i>
-                <span>商店/傳送</span>
+                <span class="text-[11px] font-bold mt-0.5">商店/傳送</span>
             </button>
         </div>
     </div>
 
-    <!-- 浮動提示訊息容器 (取代 alert) -->
-    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none z-50"></div>
-
-    <!-- ================= 彈出視窗區塊 ================= -->
-    <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/65 backdrop-blur-sm z-40 flex items-center justify-center p-3" onclick="closeAllModals()">
+    <!-- ==================== 彈出視窗系統 (Modals) ==================== -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-4">
         
         <!-- 0. 離線掛機收益結算視窗 -->
-        <div id="modal-offline" class="hidden glass-panel w-full max-w-md rounded-2xl p-6 shadow-2xl border border-amber-500/50 text-center" onclick="event.stopPropagation()">
-            <div class="w-14 h-14 mx-auto rounded-full bg-amber-500/20 border border-amber-400 flex items-center justify-center text-2xl text-amber-300 mb-3">
-                <i class="fa-solid fa-hourglass-half"></i>
-            </div>
-            <h2 class="text-xl font-black text-amber-300 mb-1">歡迎回到幻境世界！</h2>
-            <p class="text-xs text-slate-400 mb-4" id="offline-duration-text">你離開了 0 分鐘，期間幻獸夥伴持續為你巡邏狩獵：</p>
-            <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-4 mb-4 space-y-2 text-sm">
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-300"><i class="fa-solid fa-star text-yellow-400 mr-1.5"></i>離線修煉經驗</span>
-                    <span class="font-bold text-emerald-400" id="offline-exp-val">+0 EXP</span>
+        <div id="modal-offline" class="hidden glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl border border-amber-500/40 text-center">
+            <div class="w-14 h-14 rounded-full bg-amber-500/20 border border-amber-400 mx-auto flex items-center justify-center text-2xl mb-3">⏳</div>
+            <h2 class="text-lg font-bold text-amber-300 mb-1">離線掛機修行結算</h2>
+            <p id="offline-duration-text" class="text-xs text-slate-400 mb-4">你離開了一段時間，幻獸夥伴持續為你巡邏狩獵：</p>
+            <div class="bg-slate-800/90 rounded-xl p-3.5 border border-slate-700 space-y-2 mb-4 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-slate-300">獲得經驗值：</span>
+                    <span id="offline-exp-val" class="font-bold text-emerald-400">+0 EXP</span>
                 </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-300"><i class="fa-solid fa-coins text-amber-400 mr-1.5"></i>巡邏戰利金幣</span>
-                    <span class="font-bold text-amber-300" id="offline-gold-val">+0 金幣</span>
+                <div class="flex justify-between">
+                    <span class="text-slate-300">獲得金幣：</span>
+                    <span id="offline-gold-val" class="font-bold text-amber-400">+0 金幣</span>
                 </div>
             </div>
-            <button onclick="closeAllModals()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-sm shadow-lg transition">
-                開心收下獎勵
+            <button onclick="closeAllModals()" class="w-full py-2.5 bg-gradient-to-r from-amber-600 to-yellow-500 hover:from-amber-500 hover:to-yellow-400 text-slate-950 font-black rounded-xl text-sm shadow-lg">
+                領取獎勵並繼續冒險
             </button>
         </div>
 
-        <!-- 1. 屬性加點視窗 -->
-        <div id="modal-stats" class="hidden glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-600" onclick="event.stopPropagation()">
+        <!-- 1. 角色屬性加點視窗 -->
+        <div id="modal-stats" class="hidden glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
                 <h2 class="text-lg font-bold text-emerald-400"><i class="fa-solid fa-chart-line mr-2"></i>角色屬性與配點</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="mt-3 bg-slate-800/80 p-3 rounded-xl flex justify-between items-center border border-slate-700">
-                <span class="text-sm text-slate-300">可用屬性點數：<strong id="stat-free-pts" class="text-emerald-400 text-lg">0</strong></span>
-                <button onclick="resetStats()" class="text-xs px-2.5 py-1 bg-rose-900/50 hover:bg-rose-800 text-rose-200 border border-rose-700 rounded-lg transition">洗點 (500金幣)</button>
+            <div class="my-3 flex justify-between items-center bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                <span class="text-sm">可用屬性點數：<strong id="stat-free-pts" class="text-emerald-400 text-lg">0</strong></span>
+                <button onclick="resetStats()" class="text-xs px-2.5 py-1 rounded bg-rose-900/60 hover:bg-rose-800 text-rose-200 border border-rose-700">洗點 (500金幣)</button>
             </div>
-            <div class="mt-3 space-y-2.5" id="stat-alloc-list">
-                <!-- 由 JS 渲染屬性配點項目 -->
-            </div>
-            <div class="mt-4 pt-3 border-t border-slate-700 grid grid-cols-2 gap-2 text-xs text-slate-300 bg-slate-900/60 p-3 rounded-xl" id="stat-summary">
-                <!-- 由 JS 渲染詳細戰鬥數值 -->
-            </div>
+            <div class="space-y-2.5" id="stat-alloc-list"></div>
+            <div class="mt-4 pt-3 border-t border-slate-700 grid grid-cols-2 gap-2 text-xs text-slate-300 bg-slate-900/60 p-3 rounded-xl" id="stat-summary"></div>
         </div>
 
         <!-- 2. 裝備與背包視窗 -->
-        <div id="modal-bag" class="hidden glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+        <div id="modal-bag" class="hidden glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[88vh] flex flex-col">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
-                <h2 class="text-lg font-bold text-amber-400"><i class="fa-solid fa-shield-halved mr-2"></i>裝備與背包 (<span id="bag-count">0</span>/30)</h2>
+                <h2 class="text-lg font-bold text-amber-400"><i class="fa-solid fa-shield-halved mr-2"></i>裝備欄與冒險背包</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <!-- 當前穿戴裝備槽 -->
-            <div class="grid grid-cols-3 gap-2.5 my-3" id="equipped-slots">
-                <!-- 武器、防具、飾品 -->
-            </div>
-            <!-- 背包操作欄 -->
+            <div class="grid grid-cols-3 gap-2.5 my-3" id="equipped-slots"></div>
             <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                <span class="text-xs text-slate-400">點擊裝備可穿戴或比較屬性</span>
+                <span class="text-xs text-slate-400">背包物品 (<span id="bag-count">0</span>/30)</span>
                 <div class="flex flex-wrap gap-1.5">
-                    <button onclick="equipBestAll()" class="text-xs px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-lg shadow transition">
-                        ⚡ 一鍵裝備最佳
-                    </button>
-                    <button onclick="sellWeakEquipment()" class="text-xs px-3 py-1.5 bg-sky-700/90 hover:bg-sky-600 text-white font-bold rounded-lg transition">
-                        🧹 一鍵出售弱裝
-                    </button>
-                    <button onclick="sellTrashEquipment()" class="text-xs px-3 py-1.5 bg-amber-600/80 hover:bg-amber-500 text-white font-bold rounded-lg transition">
-                        <i class="fa-solid fa-coins mr-1"></i>出售藍白裝
-                    </button>
+                    <button onclick="equipBestAll()" class="text-xs px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow">⚡ 一鍵裝備最佳</button>
+                    <button onclick="sellWeakEquipment()" class="text-xs px-2.5 py-1 rounded bg-sky-800 hover:bg-sky-700 text-sky-100 border border-sky-600">🧹 一鍵出售弱裝</button>
+                    <button onclick="sellTrashEquipment()" class="text-xs px-2.5 py-1 rounded bg-amber-900/60 hover:bg-amber-800 text-amber-200 border border-amber-700">一鍵出售藍白裝</button>
                 </div>
             </div>
-            <!-- 背包物品網格 -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1 min-h-[200px]" id="bag-grid">
-                <!-- 背包物品由 JS 生成 -->
-            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1 min-h-[180px]" id="bag-grid"></div>
         </div>
 
         <!-- 3. 技能樹視窗 -->
-        <div id="modal-skills" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+        <div id="modal-skills" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
                 <div>
-                    <h2 class="text-lg font-bold text-sky-400"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>職業技能樹</h2>
-                    <p class="text-[11px] text-slate-400">當前轉生技能等級上限：<span id="skill-cap-label" class="text-amber-300 font-bold">Lv.10</span> (每轉生 +5 級上限)</p>
+                    <h2 class="text-lg font-bold text-sky-400"><i class="fa-solid fa-wand-sparkles mr-2"></i>職業技能樹</h2>
+                    <div class="text-[11px] text-slate-400">目前轉生上限：<span id="skill-cap-label" class="text-amber-300 font-bold">Lv.10</span> (每轉生 +5 上限)</div>
                 </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="text-xs bg-sky-900/60 border border-sky-500/40 px-2.5 py-1 rounded-lg text-sky-300">可用技能點: <strong id="skill-free-pts">0</strong></span>
+                <div class="flex items-center gap-2">
+                    <button onclick="convertSkillPoints()" class="text-xs bg-purple-900/70 hover:bg-purple-800 text-purple-200 px-2.5 py-1 rounded-lg border border-purple-500/50 font-bold" title="消耗 5 技能點兌換 1 靈魂水晶 + 全屬性永久 +2">
+                        ✨ 5點昇華換水晶
+                    </button>
+                    <span class="text-xs bg-sky-950 text-sky-300 px-2.5 py-1 rounded-lg border border-sky-700">可用技能點: <strong id="skill-free-pts">0</strong></span>
                     <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
                 </div>
             </div>
-            <div class="mt-2.5 bg-purple-950/40 border border-purple-500/40 p-2.5 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-2">
-                <div class="text-xs text-purple-200">
-                    <span class="font-bold text-purple-300">✨ 溢位技能點昇華：</span>消耗 5 點技能點，永久獲得 <strong class="text-amber-300">1 靈魂水晶 + 全屬性 +2</strong>
-                </div>
-                <button onclick="convertSkillPoints()" class="whitespace-nowrap px-3 py-1.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-bold rounded-lg shadow transition">
-                    技能點轉換 (5點)
-                </button>
-            </div>
-            <div class="mt-3 space-y-3 overflow-y-auto pr-1 flex-1" id="skills-list">
-                <!-- 技能列表由 JS 生成 -->
-            </div>
+            <div class="space-y-2.5 overflow-y-auto my-3 pr-1 flex-1" id="skills-list"></div>
         </div>
 
         <!-- 4. 寵物系統視窗 -->
-        <div id="modal-pets" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+        <div id="modal-pets" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
-                <h2 class="text-lg font-bold text-pink-400"><i class="fa-solid fa-paw mr-2"></i>幻獸夥伴牧場 (<span id="pet-count">1</span>/12)</h2>
+                <h2 class="text-lg font-bold text-pink-400"><i class="fa-solid fa-paw mr-2"></i>幻獸寵物夥伴 (<span id="pet-count">0</span>/12)</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="mt-3 bg-slate-800/70 p-3 rounded-xl border border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-2">
-                <div class="text-xs text-slate-300">
-                    <p class="font-bold text-pink-300 mb-0.5">召喚幻獸蛋</p>
-                    <p>隨機孵化強力戰鬥或輔助型寵物，出戰可獲得經驗升級！</p>
-                </div>
-                <button onclick="hatchPetEgg()" class="whitespace-nowrap px-4 py-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white text-xs font-bold rounded-xl shadow transition">
-                    <i class="fa-solid fa-egg mr-1"></i>孵化寵物蛋 (300 金幣)
+            <div class="my-3 flex justify-between items-center bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+                <div class="text-xs text-slate-300">寵物會跟隨作戰、自動磁吸拾取並隨打怪升級</div>
+                <button onclick="hatchPetEgg()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white text-xs font-bold shadow">
+                    <i class="fa-solid fa-egg mr-1"></i>孵化神秘寵物蛋 (300金幣)
                 </button>
             </div>
-            <div class="mt-3 space-y-2.5 overflow-y-auto pr-1 flex-1" id="pets-list">
-                <!-- 寵物列表由 JS 生成 -->
-            </div>
+            <div class="space-y-2.5 overflow-y-auto pr-1 flex-1" id="pets-list"></div>
         </div>
 
-        <!-- 5. 轉生祭壇視窗 -->
-        <div id="modal-rebirth" class="hidden glass-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl border border-purple-500/50 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+        <!-- 5. 輪迴轉生祭壇視窗 -->
+        <div id="modal-rebirth" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl max-h-[88vh] flex flex-col">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
-                <h2 class="text-lg font-bold text-purple-400"><i class="fa-solid fa-dharmachakra mr-2"></i>輪迴轉生祭壇</h2>
+                <h2 class="text-lg font-bold text-purple-400"><i class="fa-solid fa-hurricane mr-2"></i>輪迴轉生祭壇</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="mt-3 bg-purple-950/40 border border-purple-500/30 p-3.5 rounded-xl text-xs space-y-1.5">
-                <div class="flex justify-between">
-                    <span class="text-slate-300">當前轉生次數：</span>
-                    <span class="font-bold text-amber-300" id="rb-count">0 次</span>
+            <div class="my-3 bg-purple-950/40 border border-purple-500/40 rounded-xl p-3.5 text-xs space-y-1.5">
+                <div class="flex justify-between text-sm font-bold text-purple-200">
+                    <span>當前轉生次數：<span id="rb-count">0 次</span></span>
+                    <span>永久全屬性加成：<span id="rb-bonus" class="text-amber-300">+0%</span></span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-300">目前全屬性永久加成：</span>
-                    <span class="font-bold text-emerald-400" id="rb-bonus">+0%</span>
+                <p class="text-slate-300">達成 <strong class="text-white">Lv.10</strong> 以上即可轉生。轉生將重置等級為 Lv.1 與自由屬性點，但<strong class="text-emerald-300">保留所有裝備、寵物、金幣、技能等級並提高技能上限</strong>，同時根據當前等級獲得「靈魂水晶」強化永恆天賦！</p>
+                <div class="pt-2 flex justify-between items-center">
+                    <span class="text-amber-300 font-bold" id="rb-preview">預計獲得 0 靈魂水晶</span>
+                    <button id="btn-do-rebirth" onclick="performRebirth()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-40 text-white font-bold text-xs shadow-lg">
+                        立即進行轉生
+                    </button>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-300">轉生條件 (需達到 Lv.10)：</span>
-                    <span class="font-bold text-sky-300" id="rb-preview">預計獲得 0 靈魂水晶</span>
-                </div>
-                <p class="text-[11px] text-slate-400 pt-1">※ 轉生將重置角色等級為 Lv.1 與基礎配點，但保留裝備、寵物、技能等級、金幣與靈魂水晶！</p>
-                <button id="btn-do-rebirth" onclick="performRebirth()" class="w-full mt-2 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg transition disabled:opacity-40">
-                    立即進行靈魂轉生
-                </button>
             </div>
-
-            <h3 class="text-sm font-bold text-purple-300 mt-4 mb-2"><i class="fa-solid fa-sparkles mr-1"></i>永恆轉生天賦 (消耗靈魂水晶)</h3>
-            <div class="space-y-2 overflow-y-auto pr-1 flex-1" id="rebirth-talents-list">
-                <!-- 轉生天賦由 JS 生成 -->
-            </div>
+            <div class="text-xs font-bold text-slate-300 mb-2">靈魂水晶永恆強化</div>
+            <div class="space-y-2 overflow-y-auto pr-1 flex-1" id="rebirth-talents-list"></div>
         </div>
 
-        <!-- 6. 村莊商店與區域傳送視窗 -->
-        <div id="modal-shop" class="hidden glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl border border-slate-600 max-h-[88vh] flex flex-col" onclick="event.stopPropagation()">
+        <!-- 6. 商店與快速傳送視窗 -->
+        <div id="modal-shop" class="hidden glass-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl">
             <div class="flex justify-between items-center pb-3 border-b border-slate-700">
-                <h2 class="text-lg font-bold text-yellow-300"><i class="fa-solid fa-compass mr-2"></i>冒險者補給與區域傳送</h2>
+                <h2 class="text-lg font-bold text-yellow-300"><i class="fa-solid fa-store mr-2"></i>冒險者補給與傳送陣</h2>
                 <button onclick="closeAllModals()" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            
-            <!-- 快速傳送門 -->
-            <div class="mt-3">
-                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">世界區域傳送門</h3>
-                <div class="grid grid-cols-2 gap-2" id="teleport-list">
-                    <!-- 區域傳送按鈕 -->
+            <div class="my-3 space-y-2">
+                <div class="text-xs font-bold text-slate-400">快捷傳送陣 (六大無縫區域)</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="teleport-list"></div>
+            </div>
+            <div class="my-3 pt-3 border-t border-slate-700 space-y-2">
+                <div class="text-xs font-bold text-slate-400">補給與神秘裝備箱</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button onclick="buyPotion()" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-xs text-rose-300">生命女神祝福</div>
+                            <div class="text-[11px] text-slate-400">立即補滿生命與魔力</div>
+                        </div>
+                        <span class="text-xs font-bold text-amber-400">50 金</span>
+                    </button>
+                    <button onclick="buyMysteryBox()" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-xs text-amber-300">神秘傳說裝備箱</div>
+                            <div class="text-[11px] text-slate-400">隨機開出稀有~傳說裝備</div>
+                        </div>
+                        <span class="text-xs font-bold text-amber-400">250 金</span>
+                    </button>
                 </div>
             </div>
-
-            <!-- 補給與神秘裝備箱 -->
-            <div class="mt-4 pt-3 border-t border-slate-700">
-                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">冒險補給商店</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
-                        <div>
-                            <div class="font-bold text-sm text-rose-400"><i class="fa-solid fa-flask mr-1"></i>生命女神祝福</div>
-                            <div class="text-[11px] text-slate-400">立即恢復 100% 生命與魔力</div>
-                        </div>
-                        <button onclick="buyPotion()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg">50 金幣</button>
-                    </div>
-                    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
-                        <div>
-                            <div class="font-bold text-sm text-amber-300"><i class="fa-solid fa-box-open mr-1"></i>神秘裝備寶箱</div>
-                            <div class="text-[11px] text-slate-400">依當前等級抽取稀有~傳說裝備</div>
-                        </div>
-                        <button onclick="buyMysteryBox()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg">250 金幣</button>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="mt-4 pt-3 border-t border-slate-700 flex justify-between items-center text-xs text-slate-400">
-                <span>關閉分頁或每 20 秒自動安全存檔</span>
-                <button onclick="hardResetGame()" class="text-rose-400 hover:text-rose-300 underline">清除存檔並重新開始</button>
+            <div class="pt-3 border-t border-slate-700 flex justify-between items-center">
+                <span class="text-[11px] text-slate-500">進度自動儲存於瀏覽器 LocalStorage</span>
+                <button onclick="hardResetGame()" class="text-xs text-rose-400 hover:underline">清除存檔重玩</button>
             </div>
         </div>
-
     </div>
 
 <script>
-/**
- * ============================================================================
- * 《幻境傳說：轉生紀元 v2.0》核心遊戲引擎與重構架構
- * ============================================================================
- */
-
-// ================= 1. Web Audio API 合成音效引擎 =================
+// ================= 1. Web Audio API 合成音效系統 =================
 class SoundFX {
     constructor() {
         this.ctx = null;
@@ -735,8 +683,20 @@ function deepMergeSave(parsed) {
         skills: { ...def.skills },
         rebirthTalents: { ...def.rebirthTalents },
         equipped: { ...def.equipped, ...(parsed.equipped || {}) },
-        bag: Array.isArray(parsed.bag) ? parsed.bag : [],
-        pets: Array.isArray(parsed.pets) && parsed.pets.length > 0 ? parsed.pets : def.pets,
+        // 深度驗證背包物品，防止沒有 slot 或無效稀有度的垃圾數據
+        bag: (Array.isArray(parsed.bag) ? parsed.bag : []).filter(it => it && it.slot && RARITIES[it.rarity]),
+        // 深度驗證寵物，防止未知的 typeId 讓遊戲崩潰
+        pets: (() => {
+            const validPets = (Array.isArray(parsed.pets) ? parsed.pets : [])
+                .filter(p => p && p.uid && PET_TYPES.some(t => t.id === p.typeId))
+                .map(p => ({
+                    uid: String(p.uid),
+                    typeId: p.typeId,
+                    lv: Math.max(1, sanitizeNumber(p.lv, 1)),
+                    exp: Math.max(0, sanitizeNumber(p.exp, 0))
+                }));
+            return validPets.length > 0 ? validPets : def.pets;
+        })(),
         activePetUid: parsed.activePetUid || def.activePetUid,
         pos: {
             x: sanitizeNumber(parsed.pos?.x, def.pos.x),
@@ -813,6 +773,7 @@ function loadGame() {
                 document.getElementById('offline-exp-val').textContent = `+${offExp.toLocaleString()} EXP`;
                 document.getElementById('offline-gold-val').textContent = `+${offGold.toLocaleString()} 金幣`;
                 openModal('modal-offline');
+                saveGame(false); // 立刻重置時間戳記，防止狂按 F5 重複領取離線收益
             }
             return;
         }
@@ -848,11 +809,11 @@ setInterval(() => saveGame(false), 20000);
 class Monster {
     constructor(typeKey, zone, x, y) {
         const template = MONSTER_DB[typeKey];
-        // 轉生世界動態等級與倍率強化：每次轉生額外增加 15 級難度與對應掉落階級
-        const bonusLv = state.rebirthCount * 15;
+        // 怪物等級隨轉生溫和提升 (上限+60級)，避免低級區域數值指數爆炸
+        const bonusLv = Math.min(state.rebirthCount * 5, 60);
         const effectiveLv = template.lv + bonusLv;
         const lvRatio = effectiveLv / Math.max(1, template.lv);
-        const scale = Math.pow(lvRatio, 1.32) * (1 + state.rebirthCount * 0.35);
+        const scale = Math.pow(lvRatio, 1.15) * (1 + state.rebirthCount * 0.25);
 
         this.uid = 'm_' + Math.random().toString(36).substr(2, 7);
         this.typeKey = typeKey;
@@ -1372,7 +1333,7 @@ function tryAutoCastSkills() {
         castSkill('heal_light');
     } else if (state.skills.wind_step > 0 && player.skillCooldowns.wind_step <= 0 && player.buffWindStep <= 0 && player.mp >= 15) {
         castSkill('wind_step');
-    } else if (state.skills.whirlwind > 0 && player.skillCooldowns.whirlwind <= 0 && player.mp >= 12) {
+    } else if (state.skills.whirlwind > 0 && player.skillCooldowns.whirlwind <= 0 && player.mp >= 12 && findNearestMonster(160)) {
         castSkill('whirlwind');
     } else if (state.skills.fireball > 0 && player.skillCooldowns.fireball <= 0 && player.mp >= 18) {
         castSkill('fireball');
@@ -1732,6 +1693,7 @@ function renderPetEntity(ctx) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pInfo.icon, petEntity.x, petEntity.y + bob);
+    ctx.textBaseline = 'alphabetic'; // 重置基線，讓後續傷害數字與文字不會錯位
 }
 
 function render() {
@@ -2094,18 +2056,44 @@ function renderStatsModal() {
                 <div class="text-[11px] text-slate-400">${s.desc}</div>
             </div>
             <div class="flex gap-1.5">
-                <button onclick="addStat('${s.key}', 1)" ${state.statPoints < 1 ? 'disabled' : ''} class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+1</button>
+                <button onclick="addStat('${s.key}', 1)" ${state.statPoints < 1 ? 'disabled' : ''} class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+1</button>
                 <button onclick="addStat('${s.key}', 5)" ${state.statPoints < 5 ? 'disabled' : ''} class="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+5</button>
+                <button onclick="addStat('${s.key}', 50)" ${state.statPoints < 50 ? 'disabled' : ''} class="px-2.5 py-1 bg-teal-700 hover:bg-teal-600 disabled:opacity-30 text-white font-bold rounded-lg text-xs">+50</button>
+                <button onclick="addStat('${s.key}', state.statPoints)" ${state.statPoints < 1 ? 'disabled' : ''} class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-30 text-white font-bold rounded-lg text-xs">全點</button>
             </div>
         </div>
     `).join('');
 
     document.getElementById('stat-summary').innerHTML = `
-        <div>攻擊力：<strong class="text-white">${player.atk}</strong></div>
-        <div>防禦力：<strong class="text-white">${player.def}</strong></div>
+        <div>攻擊力：<strong class="text-white">${player.atk.toLocaleString()}</strong></div>
+        <div>防禦力：<strong class="text-white">${player.def.toLocaleString()}</strong></div>
         <div>暴擊率：<strong class="text-amber-300">${Math.round(player.crit * 100)}%</strong></div>
         <div>移動速度：<strong class="text-sky-300">${Math.round(player.speed)}</strong></div>
     `;
+}
+
+function addStat(key, amt) {
+    if (amt <= 0 || state.statPoints < amt) return;
+    state.stats[key] += amt;
+    state.statPoints -= amt;
+    recalcPlayerStats(false);
+    renderStatsModal();
+}
+
+function resetStats() {
+    if (state.gold < 500) {
+        showToast('金幣不足 500！', 'text-rose-400');
+        return;
+    }
+    state.gold -= 500;
+    // 保留四項屬性中最低的共通基礎值（如技能點昇華獲得的永久全屬性），避免洗點吃掉永久加成
+    const baseFloor = Math.max(5, Math.min(state.stats.str, state.stats.agi, state.stats.vit, state.stats.int));
+    const total = (state.stats.str - baseFloor) + (state.stats.agi - baseFloor) + (state.stats.vit - baseFloor) + (state.stats.int - baseFloor);
+    state.stats = { str: baseFloor, agi: baseFloor, vit: baseFloor, int: baseFloor };
+    state.statPoints += total;
+    recalcPlayerStats(false);
+    renderStatsModal();
+    showToast(`已重置自由屬性點數（保留全屬性基礎值 ${baseFloor}）！`, 'text-emerald-400');
 }
 
 function addStat(key, amt) {
