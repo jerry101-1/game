@@ -1,14 +1,14 @@
 import { state, player, monsters, projectiles, floatingTexts, particles, groundItems } from './state.js';
-import { WORLD_W, WORLD_H, ZONES, MONSTER_DB } from './config.js';
+import { WORLD_W, WORLD_H, ZONES, MONSTER_DB, MAGNET_RANGE } from './config.js'; // 👈 引入 MAGNET_RANGE
 import { sfx } from './audio.js';
 import { initRender, canvas, width, height, render } from './render.js';
-import { initModals, updateHUD, showToast, initSkillHotbar } from './ui.js'; // 👈 引入技能欄
-import { recalcPlayerStats, playerBasicAttack, castSkill, findNearestMonster } from './combat.js';
+import { initModals, updateHUD, showToast, initSkillHotbar } from './ui.js'; 
+import { recalcPlayerStats, playerBasicAttack, castSkill, findNearestMonster, getZoneAt } from './combat.js'; // 👈 引入 getZoneAt
 
 // 初始化介面與技能欄
 initModals();
 initRender();
-initSkillHotbar(); // 👈 生成技能按鈕
+initSkillHotbar(); 
 
 // 將函數綁定到全域，讓 HTML 的 onclick 可以呼叫
 window.castSkill = castSkill;
@@ -67,7 +67,6 @@ function updateGame(dt) {
         else { player.targetX = null; player.targetY = null; }
     }
 
-    // 限制玩家不能走出地圖
     player.x = Math.max(24, Math.min(WORLD_W - 24, player.x));
     player.y = Math.max(24, Math.min(WORLD_H - 24, player.y));
 
@@ -84,30 +83,34 @@ function updateGame(dt) {
     // --- 3. 怪物 AI 與戰鬥 ---
     monsters.forEach(m => {
         if (!m.dead) {
-            // 受擊閃爍
             if (m.hitFlash > 0) m.hitFlash -= dt;
             
             const d = Math.hypot(m.x - player.x, m.y - player.y);
-            // 追擊
-            if (d < 300 && d > 30) {
-                m.x += ((player.x - m.x) / d) * m.speed * dt;
-                m.y += ((player.y - m.y) / d) * m.speed * dt;
-            } 
-            // 攻擊玩家
-            else if (d <= m.radius + player.radius + 10) {
-                if (!m.atkCd || m.atkCd <= 0) {
-                    m.atkCd = 1.5; // 怪物攻擊間隔
-                    const reduce = player.def / (player.def + m.atk * 2 + 50);
-                    const dmg = Math.max(1, Math.floor(m.atk * (1 - reduce)));
-                    player.hp -= dmg;
-                    // 產生紅色傷害字
-                    floatingTexts.push({ x: player.x + (Math.random()-0.5)*20, y: player.y - 20, text: `-${dmg}`, color: '#f43f5e', size: 16, life: 0.9 });
-                    
-                    if (player.hp <= 0) {
-                        player.hp = player.maxHp; 
-                        player.x = 600; player.y = 600; 
-                        player.targetX = null; player.targetY = null;
-                        showToast('你被擊敗了，已傳送回村莊！', 'text-rose-400');
+            
+            // 如果在安全區（村莊），怪物不會攻擊玩家
+            const isPlayerInVillage = getZoneAt(player.x, player.y).id === 'village';
+
+            if (!isPlayerInVillage) {
+                // 追擊
+                if (d < 300 && d > 30) {
+                    m.x += ((player.x - m.x) / d) * m.speed * dt;
+                    m.y += ((player.y - m.y) / d) * m.speed * dt;
+                } 
+                // 攻擊玩家
+                else if (d <= m.radius + player.radius + 10) {
+                    if (!m.atkCd || m.atkCd <= 0) {
+                        m.atkCd = 1.5; 
+                        const reduce = player.def / (player.def + m.atk * 2 + 50);
+                        const dmg = Math.max(1, Math.floor(m.atk * (1 - reduce)));
+                        player.hp -= dmg;
+                        floatingTexts.push({ x: player.x + (Math.random()-0.5)*20, y: player.y - 20, text: `-${dmg}`, color: '#f43f5e', size: 16, life: 0.9 });
+                        
+                        if (player.hp <= 0) {
+                            player.hp = player.maxHp; 
+                            player.x = 600; player.y = 600; 
+                            player.targetX = null; player.targetY = null;
+                            showToast('你被擊敗了，已傳送回村莊！', 'text-rose-400');
+                        }
                     }
                 }
             }
@@ -115,12 +118,43 @@ function updateGame(dt) {
         }
     });
 
-    // 清理死亡怪物 (修正：不能重新賦值，要原地刪除)
+    // 清理死亡怪物
     for (let i = monsters.length - 1; i >= 0; i--) {
         if (monsters[i].dead) monsters.splice(i, 1);
     }
 
-    // --- 4. 自動戰鬥 ---
+    // --- 4. 🚨 掉落物拾取與磁吸（修復撿不到的問題） ---
+    for (let i = groundItems.length - 1; i >= 0; i--) {
+        const g = groundItems[i];
+        g.life -= dt;
+        if (g.life <= 0) { groundItems.splice(i, 1); continue; }
+
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 自動拾取磁吸效果
+        if (player.autoLoot && dist < MAGNET_RANGE && dist > 15) {
+            g.x += (dx / dist) * 450 * dt;
+            g.y += (dy / dist) * 450 * dt;
+        }
+
+        // 碰撞判定（靠近就撿起）
+        if (dist < player.radius + 25) {
+            if (state.bag.length < 30) {
+                state.bag.push(g.item);
+                sfx.playLoot();
+                showToast(`🎁 獲得裝備：【${g.item.name}】`, 'text-amber-300');
+                groundItems.splice(i, 1);
+            } else {
+                showToast('背包已滿，無法拾取！', 'text-rose-400');
+                g.life = 0; // 直接消失
+                groundItems.splice(i, 1);
+            }
+        }
+    }
+
+    // --- 5. 自動戰鬥 ---
     if (player.autoBattle) {
         const t = findNearestMonster();
         if (t) {
@@ -132,44 +166,44 @@ function updateGame(dt) {
         }
     }
 
-    // --- 5. 投射物更新 ---
+    // --- 6. 投射物與特效更新 ---
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.life <= 0) projectiles.splice(i, 1);
     }
 
-    // --- 6. 🚨 特效更新（修復數字不消失的關鍵！） ---
-    // 更新傷害數字
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const ft = floatingTexts[i];
-        ft.y -= 30 * dt; // 字體往上飄
-        ft.life -= dt;   // 扣除生命
-        if (ft.life <= 0) floatingTexts.splice(i, 1); // 生命結束則刪除
+        ft.y -= 30 * dt; ft.life -= dt; 
+        if (ft.life <= 0) floatingTexts.splice(i, 1); 
     }
-    // 更新粒子特效
+    
     for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
-        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
-        pt.life -= dt;
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
         if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // --- 7. 隨機生成怪物 ---
+    // --- 7. 🚨 怪物生成（修復生在安全區的問題） ---
     spawnTimer += dt;
     if (spawnTimer > 1.5 && monsters.length < 15) {
         spawnTimer = 0;
         const spawnX = player.x + (Math.random() - 0.5) * 800;
         const spawnY = player.y + (Math.random() - 0.5) * 800;
         
-        monsters.push({ 
-            uid: Date.now() + Math.random(), 
-            name: '史萊姆', lv: 1, 
-            x: Math.max(50, Math.min(WORLD_W - 50, spawnX)),
-            y: Math.max(50, Math.min(WORLD_H - 50, spawnY)),
-            radius: 18, color: '#4ade80', speed: 50, hp: 55, maxHp: 55, atk: 10, def: 2, exp: 20, gold: 10, dead: false,
-            atkCd: 0, hitFlash: 0
-        });
+        // 檢查生成點是否在村莊裡，如果在村莊，就推出去到草原
+        const zone = getZoneAt(spawnX, spawnY);
+        if (zone.id !== 'village') {
+            monsters.push({ 
+                uid: Date.now() + Math.random(), 
+                name: '史萊姆', lv: 1, 
+                x: Math.max(50, Math.min(WORLD_W - 50, spawnX)),
+                y: Math.max(50, Math.min(WORLD_H - 50, spawnY)),
+                radius: 18, color: '#4ade80', speed: 50, hp: 55, maxHp: 55, atk: 10, def: 2, exp: 20, gold: 10, dead: false,
+                atkCd: 0, hitFlash: 0
+            });
+        }
     }
 }
 
