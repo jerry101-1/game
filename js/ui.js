@@ -141,3 +141,23 @@ function renderRebirth() {
         </div>`;
     }).join('');
 }
+
+// 生成底部技能快捷欄
+export function initSkillHotbar() {
+    const hb = document.getElementById('skill-hotbar');
+    if (!hb) return;
+    hb.innerHTML = '';
+    // 篩選出主動技能並生成按鈕
+    SKILL_DB.filter(s => s.type === 'active').forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition';
+        // 點擊按鈕時，觸發 castSkill
+        btn.onclick = () => window.castSkill(s.id);
+        btn.innerHTML = `
+            <i class="fa-solid ${s.icon} text-lg" style="color: ${s.color}"></i>
+            <span class="text-[10px] text-slate-400 font-bold mt-0.5">${s.key}</span>
+            <div id="cd-${s.id}" class="cd-overlay" style="height: 0%"></div>
+        `;
+        hb.appendChild(btn);
+    });
+}
