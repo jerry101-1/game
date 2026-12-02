@@ -1,5 +1,5 @@
 import { state, player } from './state.js';
-import { SKILL_DB, REBIRTH_TALENTS, RARITIES, ZONES, PET_TYPES } from './config.js';
+import { SKILL_DB, REBIRTH_TALENTS, ZONES, PET_TYPES } from './config.js';
 import { recalcPlayerStats } from './combat.js';
 import { sfx } from './audio.js';
 
@@ -13,7 +13,17 @@ export function showToast(msg, colorClass = 'text-white') {
 
 export function updateHUD() {
     document.getElementById('ui-lv').textContent = state.lv;
+    document.getElementById('ui-hp-text').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    document.getElementById('ui-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+    document.getElementById('ui-mp-text').textContent = `${Math.ceil(player.mp)} / ${player.maxMp}`;
+    document.getElementById('ui-mp-bar').style.width = `${Math.max(0, (player.mp / player.maxMp) * 100)}%`;
+    
+    const reqExp = Math.floor(60 * Math.pow(state.lv, 1.38));
+    document.getElementById('ui-exp-text').textContent = `${state.exp} / ${reqExp}`;
+    document.getElementById('ui-exp-bar').style.width = `${Math.min(100, (state.exp / reqExp) * 100)}%`;
+    
     document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
+    document.getElementById('ui-crystals').textContent = state.crystals.toLocaleString();
     if(document.getElementById('ui-paragon')) document.getElementById('ui-paragon').textContent = `巔峰 ${state.paragonLevel || 0}`;
 }
 
@@ -47,7 +57,6 @@ export function initModals() {
     `;
 }
 
-// 全域綁定給 HTML onclick 呼叫
 window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
 window.openModal = (id) => {
     document.getElementById(id).classList.remove('hidden');
@@ -55,25 +64,22 @@ window.openModal = (id) => {
     if (id === 'modal-rebirth') renderRebirth();
 };
 
-// 🔥 巔峰系統
 window.upgradeParagon = () => {
     if (state.skillPoints < 10) return showToast('技能點不足 10 點！', 'text-rose-400');
     state.skillPoints -= 10;
     state.paragonLevel = (state.paragonLevel || 0) + 1;
     sfx.playRebirth();
     recalcPlayerStats(false);
-    renderSkills();
-    updateHUD();
+    renderSkills(); updateHUD();
     showToast(`🔥 巔峰突破成功！目前 Lv.${state.paragonLevel}`, 'text-rose-300');
 };
 
-// 🔨 一鍵全身強化
 window.forgeAllEquip = () => {
     let cost = 0, count = 0;
     ['weapon', 'armor', 'accessory'].forEach(slot => {
         const item = state.equipped[slot];
         if (item) {
-            for (let i = 0; i < 100; i++) { // 模擬點100次
+            for (let i = 0; i < 100; i++) {
                 const c = 5 + (item.plus || 0) * 5;
                 if (state.gold >= c) {
                     state.gold -= c; item.plus = (item.plus || 0) + 1;
@@ -89,7 +95,6 @@ window.forgeAllEquip = () => {
     } else showToast('金幣不足或已滿級', 'text-slate-400');
 };
 
-// MAX 技能升級
 window.upgradeSkillMax = (id) => {
     const maxLv = 10 + state.rebirthCount * 5;
     const curLv = state.skills[id] || 0;
@@ -97,10 +102,9 @@ window.upgradeSkillMax = (id) => {
     const up = Math.min(state.skillPoints, maxLv - curLv);
     state.skillPoints -= up;
     state.skills[id] += up;
-    sfx.playLoot(); recalcPlayerStats(false); renderSkills();
+    sfx.playLoot(); recalcPlayerStats(false); renderSkills(); updateHUD();
 };
 
-// MAX 天賦升級
 window.upgradeTalentMax = (id) => {
     const t = REBIRTH_TALENTS.find(x => x.id === id);
     let curLv = state.rebirthTalents[id] || 0;
@@ -110,7 +114,7 @@ window.upgradeTalentMax = (id) => {
             state.crystals -= cost; state.rebirthTalents[id]++; curLv++;
         } else break;
     }
-    sfx.playLoot(); recalcPlayerStats(false); renderRebirth();
+    sfx.playLoot(); recalcPlayerStats(false); renderRebirth(); updateHUD();
 };
 
 function renderSkills() {
