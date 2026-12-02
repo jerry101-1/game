@@ -83,7 +83,9 @@ function updateGame(dt) {
                     player.hp -= dmg;
                     floatingTexts.push({ x: player.x, y: player.y - 20, text: `-${dmg}`, color: '#f43f5e', size: 16, life: 0.9 });
                     if (player.hp <= 0) {
-                        player.hp = player.maxHp; player.x = 600; player.y = 600; // 簡易死亡復活
+                        player.hp = player.maxHp; 
+                        player.x = 600; player.y = 600; 
+                        player.targetX = null; player.targetY = null; // 清空尋路目標，避免死後靈魂繼續走
                         showToast('你被擊敗了，已傳送回村莊！', 'text-rose-400');
                     }
                 }
@@ -92,8 +94,11 @@ function updateGame(dt) {
         }
     });
     // 清理死亡怪物
-    monsters = monsters.filter(m => !m.dead);
-
+    for (let i = monsters.length - 1; i >= 0; i--) {
+        if (monsters[i].dead) {
+            monsters.splice(i, 1);
+        }
+    }
     // 自動戰鬥
     if (player.autoBattle) {
         const t = findNearestMonster();
