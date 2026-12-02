@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幻境傳說：轉生紀元 v4.0 (模組化版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="relative w-full h-full">
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部狀態列 & 小地圖 -->
+    <div class="absolute top-0 left-0 right-0 p-3 flex justify-between items-start pointer-events-none z-10">
+        <div class="glass-panel rounded-xl p-3 pointer-events-auto shadow-lg min-w-[280px] sm:min-w-[350px]">
+            <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded text-xs font-bold" id="ui-rebirth">0轉</span>
+                    <span class="font-bold text-sm sm:text-base text-white">Lv.<span id="ui-lv">1</span> 冒險者</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold" id="ui-paragon">巔峰 0</span>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700" id="ui-zone-name">晨曦安全村莊</span>
+            </div>
+            <!-- HP/MP/EXP 條 -->
+            <div class="mb-1.5">
+                <div class="flex justify-between text-xs mb-0.5"><span class="text-rose-400 font-semibold"><i class="fa-solid fa-heart mr-1"></i>生命</span><span id="ui-hp-text">100 / 100</span></div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700"><div id="ui-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all" style="width: 100%"></div></div>
+            </div>
+            <div class="mb-1.5">
+                <div class="flex justify-between text-xs mb-0.5"><span class="text-sky-400 font-semibold"><i class="fa-solid fa-bolt mr-1"></i>魔力</span><span id="ui-mp-text">50 / 50</span></div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700"><div id="ui-mp-bar" class="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all" style="width: 100%"></div></div>
+            </div>
+            <div class="mb-2">
+                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5"><span>經驗值</span><span id="ui-exp-text">0 / 60</span></div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="ui-exp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all" style="width: 0%"></div></div>
+            </div>
+            <!-- 貨幣與自動按鈕 -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-700/70 text-xs">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-amber-400 font-bold"><i class="fa-solid fa-coins mr-1"></i><span id="ui-gold">0</span></span>
+                    <span class="text-purple-400 font-bold"><i class="fa-solid fa-gem mr-1"></i><span id="ui-crystals">0</span></span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="btn-auto-battle" class="px-2 py-1 rounded bg-slate-800 border border-slate-600 text-slate-300 transition"><i class="fa-solid fa-robot"></i> <span id="auto-battle-text">自動: 關</span></button>
+                    <button id="btn-auto-skill" class="px-2 py-1 rounded bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 transition"><i class="fa-solid fa-wand-sparkles"></i> <span id="auto-skill-text">技能: 開</span></button>
+                    <button id="btn-auto-loot" class="px-2 py-1 rounded bg-amber-950/60 border border-amber-500/60 text-amber-300 transition"><i class="fa-solid fa-magnet"></i> <span id="auto-loot-text">拾取: 開</span></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+            <div class="glass-panel p-1.5 rounded-xl shadow-lg relative">
+                <canvas id="minimapCanvas" width="160" height="120" class="rounded-lg bg-slate-900 border border-slate-700"></canvas>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="window.openModal('modal-rebirth')" class="glass-panel hover:bg-purple-900/60 text-purple-300 px-2.5 py-1.5 rounded-lg text-xs font-bold transition"><i class="fa-solid fa-hurricane mr-1"></i>轉生祭壇</button>
+                <button onclick="window.saveGame(true)" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs transition"><i class="fa-solid fa-floppy-disk"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部選單 -->
+    <div class="absolute bottom-0 left-0 right-0 p-3 flex flex-col sm:flex-row justify-between items-center gap-2 pointer-events-none z-10">
+        <div class="glass-panel p-2 rounded-2xl pointer-events-auto flex items-center gap-2 shadow-xl">
+            <button onclick="window.playerBasicAttack()" class="w-12 h-12 rounded-xl bg-slate-800 border-2 border-slate-600 flex flex-col items-center justify-center transition"><i class="fa-solid fa-sword text-slate-200"></i><span class="text-[10px] text-slate-400">空白</span></button>
+            <div id="skill-hotbar" class="flex items-center gap-2"></div>
+        </div>
+        <div class="glass-panel p-2 rounded-2xl pointer-events-auto flex items-center gap-1.5 sm:gap-2 shadow-xl">
+            <button onclick="window.openModal('modal-stats')" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 flex flex-col items-center"><i class="fa-solid fa-user-plus text-emerald-400"></i><span class="text-[11px] font-bold">屬性</span></button>
+            <button onclick="window.openModal('modal-bag')" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 flex flex-col items-center"><i class="fa-solid fa-suitcase text-amber-400"></i><span class="text-[11px] font-bold">裝備</span></button>
+            <button onclick="window.openModal('modal-skills')" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 flex flex-col items-center"><i class="fa-solid fa-wand-magic-sparkles text-sky-400"></i><span class="text-[11px] font-bold">技能</span></button>
+            <button onclick="window.openModal('modal-pets')" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 flex flex-col items-center"><i class="fa-solid fa-paw text-pink-400"></i><span class="text-[11px] font-bold">寵物</span></button>
+            <button onclick="window.openModal('modal-shop')" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 flex flex-col items-center"><i class="fa-solid fa-store text-yellow-300"></i><span class="text-[11px] font-bold">商店</span></button>
+        </div>
+    </div>
+
+    <!-- 這裡的彈窗內容由 ui.js 動態生成注入 -->
+    <div id="modal-container"></div>
+    <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+    <!-- 核心腳本 -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
