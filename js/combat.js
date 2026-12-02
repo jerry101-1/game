@@ -1,9 +1,7 @@
-import { state, player, petEntity, monsters, projectiles, particles, floatingTexts, groundItems, setState } from './state.js';
-import { MONSTER_DB, ZONES, ATTACK_RANGE, MAGNET_RANGE, RARITIES, EQUIP_TEMPLATES, EQUIP_PREFIXES, SKILL_DB, PET_TYPES } from './config.js';
+import { state, player, petEntity, monsters, projectiles, particles, floatingTexts, groundItems } from './state.js';
+import { MONSTER_DB, ZONES, ATTACK_RANGE, RARITIES, SKILL_DB, PET_TYPES } from './config.js';
 import { sfx } from './audio.js';
-import { showToast, updateHUD } from './ui.js';
 
-// 計算玩家最終屬性（包含巔峰系統）
 export function recalcPlayerStats(fullRestore = false) {
     const { str, agi, vit, int } = state.stats;
     const rbMult = 1 + state.rebirthCount * 0.25;
@@ -47,8 +45,6 @@ export function recalcPlayerStats(fullRestore = false) {
 
     if (fullRestore) { player.hp = player.maxHp; player.mp = player.maxMp; }
     else { player.hp = Math.min(player.hp, player.maxHp); player.mp = Math.min(player.mp, player.maxMp); }
-
-    updateHUD(); // 通知 UI 更新
 }
 
 export function findNearestMonster(maxRange = Infinity, onlyUnlocked = false) {
@@ -87,12 +83,11 @@ export function castSkill(skillId) {
     const lv = state.skills[skillId] || 0;
     if (!skill || skill.type !== 'active' || lv <= 0) return;
     if (player.skillCooldowns[skillId] > 0) return;
-    if (player.mp < skill.mp) { showToast('魔力不足！', 'text-sky-400'); return; }
+    if (player.mp < skill.mp) return;
 
     const hasteMult = Math.max(0.35, 1 - (state.rebirthTalents.rb_haste || 0) * 0.01);
     player.mp -= skill.mp; player.skillCooldowns[skillId] = skill.cd * hasteMult;
     
-    // 技能具體邏輯（簡化版，請根據你原本的擴充）
     if (skillId === 'whirlwind') {
         sfx.playSlash();
         monsters.forEach(m => {
@@ -130,10 +125,8 @@ function onMonsterKilled(m) {
     state.gold += goldGain;
     gainExp(expGain);
 
-    // 掉落邏輯
     if (Math.random() < (m.boss ? 1.0 : 0.3)) {
-        const rInfo = RARITIES[Math.random() < 0.1 ? 'legendary' : 'rare'];
-        groundItems.push({ x: m.x, y: m.y, item: { name: '掉落裝備', rarity: rInfo.name }, life: 60 });
+        groundItems.push({ x: m.x, y: m.y, item: { name: '掉落裝備', rarity: '普通' }, life: 60 });
     }
 }
 
@@ -148,6 +141,5 @@ export function gainExp(amount) {
     if (leveledUp) {
         recalcPlayerStats(true);
         sfx.playLevelUp();
-        showToast(`🎉 升級至 Lv.${state.lv}！`, 'text-amber-300');
     }
 }
