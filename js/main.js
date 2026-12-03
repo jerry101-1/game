@@ -42,7 +42,6 @@ function gameLoop(now) {
 
 let spawnTimer = 0;
 function updateGame(dt) {
-    // 移動與狀態
     let moveX = 0, moveY = 0;
     if (keys['w']) moveY -= 1; if (keys['s']) moveY += 1;
     if (keys['a']) moveX -= 1; if (keys['d']) moveX += 1;
@@ -67,32 +66,44 @@ function updateGame(dt) {
     player.mp = Math.min(player.maxMp, player.mp + (3 + state.stats.int * 0.5) * dt);
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.01 * dt);
 
-    // 怪物 AI
+    // 👾 完美怪物 AI（包含分散、追擊、攻擊、防重疊）
     monsters.forEach(m => {
         if (!m.dead) {
             if (m.hitFlash > 0) m.hitFlash -= dt;
             const d = Math.hypot(m.x - player.x, m.y - player.y);
             const isVillage = getZoneAt(player.x, player.y).id === 'village';
+            
             if (!isVillage) {
-                if (d < 300 && d > 30) {
+                if (d < 350 && d > 30) {
                     m.x += ((player.x - m.x) / d) * m.speed * dt;
                     m.y += ((player.y - m.y) / d) * m.speed * dt;
-                } else if (d <= m.radius + player.radius + 10) {
-                    if (!m.atkCd || m.atkCd <= 0) {
-                        m.atkCd = 1.5; 
-                        const reduce = player.def / (player.def + m.atk * 2 + 50);
-                        const dmg = Math.max(1, Math.floor(m.atk * (1 - reduce)));
-                        player.hp -= dmg;
-                        floatingTexts.push({ x: player.x, y: player.y - 20, text: `-${dmg}`, color: '#f43f5e', size: 16, life: 0.9 });
-                        if (player.hp <= 0) {
-                            player.hp = player.maxHp; player.x = 600; player.y = 600; 
-                            player.targetX = null; player.targetY = null;
-                            showToast('你被擊敗了，已傳送回村莊！', 'text-rose-400');
-                        }
+                } else if (d <= m.radius + player.radius + 10 && (!m.atkCd || m.atkCd <= 0)) {
+                    m.atkCd = 1.2; 
+                    const reduce = player.def / (player.def + m.atk * 2 + 50);
+                    const dmg = Math.max(1, Math.floor(m.atk * (1 - reduce)));
+                    player.hp -= dmg;
+                    floatingTexts.push({ x: player.x + (Math.random()-0.5)*20, y: player.y - 20, text: `-${dmg}`, color: '#f43f5e', size: 16, life: 0.9 });
+                    if (player.hp <= 0) {
+                        player.hp = player.maxHp; player.x = 600; player.y = 600; 
+                        player.targetX = null; player.targetY = null;
+                        showToast('你被擊敗了，已傳送回村莊！', 'text-rose-400');
                     }
                 }
             }
             if (m.atkCd > 0) m.atkCd -= dt;
+            
+            // 防止怪物完全重疊，產生排斥力
+            monsters.forEach(other => {
+                if (other !== m && !other.dead) {
+                    const dist = Math.hypot(m.x - other.x, m.y - other.y);
+                    const minDist = m.radius + other.radius;
+                    if (dist < minDist && dist > 0) {
+                        const push = (minDist - dist) * 2;
+                        m.x += ((m.x - other.x) / dist) * push * dt;
+                        m.y += ((m.y - other.y) / dist) * push * dt;
+                    }
+                }
+            });
         }
     });
     for (let i = monsters.length - 1; i >= 0; i--) { if (monsters[i].dead) monsters.splice(i, 1); }
@@ -108,7 +119,6 @@ function updateGame(dt) {
         }
     }
 
-    // 戰鬥與特效
     if (player.autoBattle) {
         const t = findNearestMonster();
         if (t) {
@@ -127,27 +137,28 @@ function updateGame(dt) {
         const pt = particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // 🚨 修復怪物生成：在全地圖隨機生怪
+    // 生成怪物：在玩家四周圓環散開生成，避免全擠在一坨
     spawnTimer += dt;
-    if (spawnTimer > 1.0 && monsters.length < 60) { // 上限調高到 60 隻
+    if (spawnTimer > 0.8 && monsters.length < 40) { 
         spawnTimer = 0;
         const zone = getZoneAt(player.x, player.y);
-        if (zone.id !== 'village') {
-            // 在當前區域內隨機找位置
-            const spawnX = zone.xMin + 100 + Math.random() * (zone.xMax - zone.xMin - 200);
-            const spawnY = zone.yMin + 100 + Math.random() * (zone.yMax - zone.yMin - 200);
+        if (zone.id !== 'village' && zone.monsterTypes.length > 0) {
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 400 + Math.random() * 200;
+            let spawnX = player.x + Math.cos(angle) * distance;
+            let spawnY = player.y + Math.sin(angle) * distance;
             
-            // 從該區域的怪物庫中抽一隻
-            if (zone.monsterTypes && zone.monsterTypes.length > 0) {
-                const mType = zone.monsterTypes[Math.floor(Math.random() * zone.monsterTypes.length)];
-                const t = MONSTER_DB[mType];
-                monsters.push({
-                    uid: Date.now() + Math.random(), name: t.name, lv: t.lv,
-                    x: spawnX, y: spawnY, radius: t.radius, color: t.color, speed: t.speed,
-                    hp: t.hp, maxHp: t.hp, atk: t.atk, def: t.def, exp: t.exp, gold: t.gold, 
-                    boss: t.boss, dead: false, atkCd: 0, hitFlash: 0
-                });
-            }
+            spawnX = Math.max(zone.xMin + 50, Math.min(zone.xMax - 50, spawnX));
+            spawnY = Math.max(zone.yMin + 50, Math.min(zone.yMax - 50, spawnY));
+            
+            const mType = zone.monsterTypes[Math.floor(Math.random() * zone.monsterTypes.length)];
+            const t = MONSTER_DB[mType];
+            monsters.push({
+                uid: Date.now() + Math.random(), name: t.name, lv: t.lv,
+                x: spawnX, y: spawnY, radius: t.radius, color: t.color, speed: t.speed,
+                hp: t.hp, maxHp: t.hp, atk: t.atk, def: t.def, exp: t.exp, gold: t.gold, 
+                boss: t.boss, dead: false, atkCd: 0, hitFlash: 0
+            });
         }
     }
 }
