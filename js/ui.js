@@ -149,4 +149,75 @@ window.teleportTo = (zoneId) => {
     const z = ZONES[zoneId];
     if (state.lv < z.minLv) return showToast(`等級不足！需 Lv.${z.minLv}`, 'text-rose-400');
     player.x = z.spawnX; player.y = z.spawnY; player.targetX = null; player.targetY = null;
-    window.closeModal
+    window.closeModal('modal-shop'); sfx.playHeal(); showToast(`已傳送至【${z.name}】`, 'text-sky-300');
+};
+
+function renderStats() {
+    document.getElementById('stat-free-pts').textContent = state.statPoints;
+    const defs = [
+        { key: 'str', name: '力量', color: 'text-rose-400' }, { key: 'agi', name: '敏捷', color: 'text-emerald-400' },
+        { key: 'vit', name: '體力', color: 'text-amber-400' }, { key: 'int', name: '智力', color: 'text-sky-400' }
+    ];
+    document.getElementById('stat-alloc-list').innerHTML = defs.map(d => `
+        <div class="bg-slate-800 p-2 rounded flex justify-between items-center">
+            <div class="font-bold text-sm ${d.color}">${d.name}: <span class="text-white">${state.stats[d.key]}</span></div>
+            <div class="flex gap-1">
+                <button onclick="window.addStat('${d.key}', 1)" ${state.statPoints<1?'disabled':''} class="px-2 py-1 bg-emerald-600 rounded text-xs">+1</button>
+                <button onclick="window.addStat('${d.key}', 5)" ${state.statPoints<5?'disabled':''} class="px-2 py-1 bg-emerald-600 rounded text-xs">+5</button>
+                <button onclick="window.addStat('${d.key}', 'all')" ${state.statPoints<1?'disabled':''} class="px-2 py-1 bg-amber-600 rounded text-xs">全點</button>
+            </div>
+        </div>`).join('');
+}
+
+function renderSkills() {
+    document.getElementById('skill-free-pts').textContent = state.skillPoints;
+    document.getElementById('skills-list').innerHTML = SKILL_DB.map(s => {
+        const lv = state.skills[s.id] || 0, maxLv = 10 + state.rebirthCount * 5;
+        return `<div class="bg-slate-800 p-3 rounded-xl flex justify-between items-center">
+            <div><div class="font-bold text-sm">${s.name} <span class="text-xs text-amber-300">Lv.${lv}/${maxLv}</span></div></div>
+            <button onclick="window.upgradeSkillMax('${s.id}')" class="px-3 py-1 bg-amber-500 text-slate-900 text-xs font-bold rounded-lg">MAX</button>
+        </div>`;
+    }).join('');
+}
+
+function renderRebirth() {
+    document.getElementById('rebirth-talents-list').innerHTML = REBIRTH_TALENTS.map(t => {
+        const lv = state.rebirthTalents[t.id] || 0;
+        return `<div class="bg-slate-800 p-3 rounded-xl flex justify-between items-center">
+            <div><div class="font-bold text-sm text-purple-300">${t.name} <span class="text-xs text-white">Lv.${lv}/${t.maxLv}</span></div></div>
+            <button onclick="window.upgradeTalentMax('${t.id}')" class="px-3 py-1 bg-amber-500 text-slate-900 text-xs font-bold rounded-lg">MAX</button>
+        </div>`;
+    }).join('');
+}
+
+function renderShop() {
+    document.getElementById('teleport-list').innerHTML = Object.values(ZONES).map(z => {
+        const locked = state.lv < z.minLv;
+        return `<button onclick="window.teleportTo('${z.id}')" class="p-2 rounded-xl bg-slate-800 border text-left ${locked?'opacity-50 border-rose-900':'hover:bg-slate-700 border-slate-600'}">
+            <div class="font-bold text-xs ${locked?'text-slate-400':'text-white'}">${z.name}</div>
+            <div class="text-[10px] ${locked?'text-rose-400':'text-emerald-400'}">${locked?'🔒 需 Lv.'+z.minLv:z.lvRange}</div>
+        </button>`;
+    }).join('');
+}
+
+function renderPets() {
+    document.getElementById('pets-list').innerHTML = state.pets.map(p => {
+        const info = PET_TYPES.find(t => t.id === p.typeId);
+        return `<div class="bg-slate-800 p-3 rounded-xl flex items-center justify-between">
+            <div class="font-bold text-sm text-pink-300">${info.icon} ${info.name} Lv.${p.lv}</div>
+            <button class="px-3 py-1 bg-pink-600 text-white text-xs rounded">出戰</button>
+        </div>`;
+    }).join('');
+}
+
+export function initSkillHotbar() {
+    const hb = document.getElementById('skill-hotbar');
+    if (!hb) return; hb.innerHTML = '';
+    SKILL_DB.filter(s => s.type === 'active').forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'w-12 h-12 rounded-xl bg-slate-800 border-2 border-slate-600 flex flex-col items-center justify-center relative';
+        btn.onclick = () => window.castSkill(s.id);
+        btn.innerHTML = `<i class="fa-solid ${s.icon} text-lg" style="color: ${s.color}"></i><span class="text-[10px] text-slate-400 font-bold mt-0.5">${s.key}</span>`;
+        hb.appendChild(btn);
+    });
+}
