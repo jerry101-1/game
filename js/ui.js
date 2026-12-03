@@ -24,12 +24,10 @@ export function updateHUD() {
     
     document.getElementById('ui-gold').textContent = state.gold.toLocaleString();
     document.getElementById('ui-crystals').textContent = state.crystals.toLocaleString();
-    if(document.getElementById('ui-paragon')) document.getElementById('ui-paragon').textContent = `巔峰 ${state.paragonLevel || 0}`;
 }
 
 export function initModals() {
     document.getElementById('modal-container').innerHTML = `
-        <!-- 屬性彈窗 -->
         <div id="modal-stats" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-lg font-bold text-emerald-400 mb-4">角色屬性</h2>
@@ -38,7 +36,6 @@ export function initModals() {
                 <button onclick="window.closeModal('modal-stats')" class="w-full py-2 bg-slate-700 rounded-lg mt-4">關閉</button>
             </div>
         </div>
-        <!-- 技能彈窗 -->
         <div id="modal-skills" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-lg font-bold text-sky-400 mb-4">技能樹 <span class="text-xs ml-2 bg-sky-950 px-2 py-1 rounded">可用: <span id="skill-free-pts">0</span></span></h2>
@@ -47,7 +44,6 @@ export function initModals() {
                 <button onclick="window.closeModal('modal-skills')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
             </div>
         </div>
-        <!-- 轉生彈窗 -->
         <div id="modal-rebirth" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-lg font-bold text-purple-400 mb-4">輪迴轉生祭壇</h2>
@@ -55,15 +51,24 @@ export function initModals() {
                 <button onclick="window.closeModal('modal-rebirth')" class="w-full py-2 bg-slate-700 rounded-lg mt-2">關閉</button>
             </div>
         </div>
-        <!-- 裝備彈窗 -->
+        <!-- 完美還原的裝備欄 -->
         <div id="modal-bag" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
-            <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
-                <h2 class="text-lg font-bold text-amber-400 mb-4">裝備背包</h2>
-                <button onclick="window.forgeAllEquip()" class="w-full py-2 bg-purple-700 text-white font-bold rounded-lg mb-4">🔨 一鍵全身強化 MAX</button>
-                <button onclick="window.closeModal('modal-bag')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
+            <div class="glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[88vh] flex flex-col">
+                <div class="flex justify-between items-center pb-3 border-b border-slate-700">
+                    <h2 class="text-lg font-bold text-amber-400"><i class="fa-solid fa-shield-halved mr-2"></i>裝備欄與冒險背包 (<span id="bag-count">0</span>/30)</h2>
+                    <button onclick="window.closeModal('modal-bag')" class="text-slate-400 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5 my-3" id="equipped-slots"></div>
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+                    <span class="text-xs text-slate-400">點擊可穿戴或比較屬性</span>
+                    <div class="flex gap-1.5">
+                        <button onclick="window.forgeAllEquip()" class="text-xs px-2.5 py-1 rounded bg-purple-700 hover:bg-purple-600 text-white font-bold shadow">🔨 全身強化 MAX</button>
+                        <button onclick="window.sellTrashEquipment()" class="text-xs px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white font-bold shadow">出售藍白裝</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 overflow-y-auto pr-1 flex-1 min-h-[200px]" id="bag-grid"></div>
             </div>
         </div>
-        <!-- 商店/傳送彈窗 -->
         <div id="modal-shop" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-lg font-bold text-yellow-300 mb-4">快速傳送陣</h2>
@@ -71,7 +76,6 @@ export function initModals() {
                 <button onclick="window.closeModal('modal-shop')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
             </div>
         </div>
-        <!-- 寵物彈窗 -->
         <div id="modal-pets" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
                 <h2 class="text-lg font-bold text-pink-400 mb-4">幻獸寵物</h2>
@@ -90,6 +94,7 @@ window.openModal = (id) => {
     if (id === 'modal-stats') renderStats();
     if (id === 'modal-shop') renderShop();
     if (id === 'modal-pets') renderPets();
+    if (id === 'modal-bag') renderBag();
 };
 
 window.addStat = (key, amt) => {
@@ -103,27 +108,6 @@ window.upgradeParagon = () => {
     state.skillPoints -= 10; state.paragonLevel = (state.paragonLevel || 0) + 1;
     sfx.playRebirth(); recalcPlayerStats(false); renderSkills(); updateHUD();
     showToast(`🔥 巔峰突破成功！目前 Lv.${state.paragonLevel}`, 'text-rose-300');
-};
-
-window.forgeAllEquip = () => {
-    let cost = 0, count = 0;
-    ['weapon', 'armor', 'accessory'].forEach(slot => {
-        const item = state.equipped[slot];
-        if (item) {
-            for (let i = 0; i < 100; i++) {
-                const c = 5 + (item.plus || 0) * 5;
-                if (state.gold >= c) {
-                    state.gold -= c; item.plus = (item.plus || 0) + 1;
-                    if(item.atk) item.atk += Math.max(1, Math.floor(item.atk * 0.1));
-                    cost += c; count++;
-                } else break;
-            }
-        }
-    });
-    if (count > 0) {
-        sfx.playSlash(); recalcPlayerStats(false); updateHUD();
-        showToast(`🔨 全身強化 ${count} 次，消耗 ${cost.toLocaleString()} 金幣`, 'text-emerald-400');
-    } else showToast('金幣不足或已滿級', 'text-slate-400');
 };
 
 window.upgradeSkillMax = (id) => {
@@ -145,6 +129,49 @@ window.upgradeTalentMax = (id) => {
     sfx.playLoot(); recalcPlayerStats(false); renderRebirth(); updateHUD();
 };
 
+window.forgeAllEquip = () => {
+    let cost = 0, count = 0;
+    ['weapon', 'armor', 'accessory'].forEach(slot => {
+        const item = state.equipped[slot];
+        if (item) {
+            for (let i = 0; i < 100; i++) {
+                const c = 5 + (item.plus || 0) * 5;
+                if (state.gold >= c) {
+                    state.gold -= c; item.plus = (item.plus || 0) + 1;
+                    if(item.atk) item.atk += Math.max(1, Math.floor(item.atk * 0.1));
+                    if(item.hp) item.hp += Math.max(5, Math.floor(item.hp * 0.1));
+                    cost += c; count++;
+                } else break;
+            }
+        }
+    });
+    if (count > 0) {
+        sfx.playSlash(); recalcPlayerStats(false); updateHUD(); renderBag();
+        showToast(`🔨 強化 ${count} 次，消耗 ${cost.toLocaleString()} 金幣`, 'text-emerald-400');
+    } else showToast('金幣不足或已滿級', 'text-slate-400');
+};
+
+window.equipItem = (idx) => {
+    const item = state.bag[idx]; if(!item) return;
+    const old = state.equipped[item.slot]; state.equipped[item.slot] = item; state.bag.splice(idx, 1);
+    if(old) state.bag.push(old);
+    sfx.playLoot(); recalcPlayerStats(false); renderBag(); updateHUD();
+};
+
+window.sellItem = (idx) => {
+    const item = state.bag[idx]; if(!item) return;
+    state.gold += 50; state.bag.splice(idx, 1);
+    sfx.playLoot(); renderBag(); updateHUD();
+};
+
+window.sellTrashEquipment = () => {
+    let count = 0;
+    for (let i = state.bag.length - 1; i >= 0; i--) {
+        if (state.bag[i].rarity === 'common' || state.bag[i].rarity === 'rare') { state.bag.splice(i, 1); state.gold += 20; count++; }
+    }
+    renderBag(); updateHUD(); showToast(`已出售 ${count} 件裝備`, 'text-amber-300');
+};
+
 window.teleportTo = (zoneId) => {
     const z = ZONES[zoneId];
     if (state.lv < z.minLv) return showToast(`等級不足！需 Lv.${z.minLv}`, 'text-rose-400');
@@ -154,19 +181,43 @@ window.teleportTo = (zoneId) => {
 
 function renderStats() {
     document.getElementById('stat-free-pts').textContent = state.statPoints;
-    const defs = [
-        { key: 'str', name: '力量', color: 'text-rose-400' }, { key: 'agi', name: '敏捷', color: 'text-emerald-400' },
-        { key: 'vit', name: '體力', color: 'text-amber-400' }, { key: 'int', name: '智力', color: 'text-sky-400' }
-    ];
+    const defs = [{ key: 'str', name: '力量', color: 'text-rose-400' }, { key: 'agi', name: '敏捷', color: 'text-emerald-400' }, { key: 'vit', name: '體力', color: 'text-amber-400' }, { key: 'int', name: '智力', color: 'text-sky-400' }];
     document.getElementById('stat-alloc-list').innerHTML = defs.map(d => `
         <div class="bg-slate-800 p-2 rounded flex justify-between items-center">
             <div class="font-bold text-sm ${d.color}">${d.name}: <span class="text-white">${state.stats[d.key]}</span></div>
             <div class="flex gap-1">
                 <button onclick="window.addStat('${d.key}', 1)" ${state.statPoints<1?'disabled':''} class="px-2 py-1 bg-emerald-600 rounded text-xs">+1</button>
-                <button onclick="window.addStat('${d.key}', 5)" ${state.statPoints<5?'disabled':''} class="px-2 py-1 bg-emerald-600 rounded text-xs">+5</button>
                 <button onclick="window.addStat('${d.key}', 'all')" ${state.statPoints<1?'disabled':''} class="px-2 py-1 bg-amber-600 rounded text-xs">全點</button>
             </div>
         </div>`).join('');
+}
+
+function renderBag() {
+    document.getElementById('bag-count').textContent = state.bag.length;
+    const slotNames = { weapon: '主手武器', armor: '身體防具', accessory: '魔法飾品' };
+    document.getElementById('equipped-slots').innerHTML = ['weapon', 'armor', 'accessory'].map(slot => {
+        const item = state.equipped[slot];
+        if (!item) return `<div class="bg-slate-900/70 border border-dashed border-slate-700 rounded-xl p-2 text-xs text-slate-500 text-center">${slotNames[slot]}<br>未裝備</div>`;
+        return `<div class="bg-slate-800/90 border-2 border-amber-500/50 rounded-xl p-2 text-xs">
+            <div class="text-[10px] text-slate-400">${slotNames[slot]}</div>
+            <div class="font-bold truncate">${item.name} +${item.plus||0}</div>
+            <div class="text-[11px] text-slate-300 mt-1">攻+${item.atk||0} 血+${item.hp||0}</div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('bag-grid').innerHTML = state.bag.length === 0 
+        ? `<div class="col-span-full text-center text-slate-500 py-8 text-sm">背包空空如也</div>`
+        : state.bag.map((item, idx) => `
+            <div class="bg-slate-800 border border-slate-600 rounded-xl p-2 text-xs flex flex-col justify-between">
+                <div>
+                    <div class="font-bold text-white truncate">${item.name}</div>
+                    <div class="text-[11px] text-amber-300 mt-1">攻+${item.atk||0} 血+${item.hp||0}</div>
+                </div>
+                <div class="flex gap-1 mt-2">
+                    <button onclick="window.equipItem(${idx})" class="flex-1 py-1 bg-sky-600 text-white rounded">裝備</button>
+                    <button onclick="window.sellItem(${idx})" class="px-2 py-1 bg-rose-600 text-white rounded">賣</button>
+                </div>
+            </div>`).join('');
 }
 
 function renderSkills() {
@@ -211,8 +262,7 @@ function renderPets() {
 }
 
 export function initSkillHotbar() {
-    const hb = document.getElementById('skill-hotbar');
-    if (!hb) return; hb.innerHTML = '';
+    const hb = document.getElementById('skill-hotbar'); hb.innerHTML = '';
     SKILL_DB.filter(s => s.type === 'active').forEach(s => {
         const btn = document.createElement('button');
         btn.className = 'w-12 h-12 rounded-xl bg-slate-800 border-2 border-slate-600 flex flex-col items-center justify-center relative';
