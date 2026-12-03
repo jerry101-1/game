@@ -1,5 +1,5 @@
 import { state, player } from './state.js';
-import { SKILL_DB, REBIRTH_TALENTS, ZONES, PET_TYPES } from './config.js';
+import { SKILL_DB, REBIRTH_TALENTS, ZONES, PET_TYPES, RARITIES } from './config.js';
 import { recalcPlayerStats } from './combat.js';
 import { sfx } from './audio.js';
 
@@ -29,6 +29,15 @@ export function updateHUD() {
 
 export function initModals() {
     document.getElementById('modal-container').innerHTML = `
+        <!-- 屬性彈窗 -->
+        <div id="modal-stats" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
+            <div class="glass-panel w-full max-w-md rounded-2xl p-5 shadow-2xl">
+                <h2 class="text-lg font-bold text-emerald-400 mb-4">角色屬性</h2>
+                <div class="flex justify-between items-center mb-4"><span class="text-sm">可用點數：<strong id="stat-free-pts" class="text-emerald-400 text-lg">0</strong></span></div>
+                <div class="space-y-2" id="stat-alloc-list"></div>
+                <button onclick="window.closeModal('modal-stats')" class="w-full py-2 bg-slate-700 rounded-lg mt-4">關閉</button>
+            </div>
+        </div>
         <!-- 技能彈窗 -->
         <div id="modal-skills" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
             <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
@@ -54,6 +63,22 @@ export function initModals() {
                 <button onclick="window.closeModal('modal-bag')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
             </div>
         </div>
+        <!-- 商店/傳送彈窗 -->
+        <div id="modal-shop" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
+            <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
+                <h2 class="text-lg font-bold text-yellow-300 mb-4">快速傳送陣</h2>
+                <div class="grid grid-cols-2 gap-2 mb-4" id="teleport-list"></div>
+                <button onclick="window.closeModal('modal-shop')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
+            </div>
+        </div>
+        <!-- 寵物彈窗 -->
+        <div id="modal-pets" class="hidden fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4">
+            <div class="glass-panel w-full max-w-xl rounded-2xl p-5 shadow-2xl">
+                <h2 class="text-lg font-bold text-pink-400 mb-4">幻獸寵物</h2>
+                <div class="space-y-2 mb-4" id="pets-list"></div>
+                <button onclick="window.closeModal('modal-pets')" class="w-full py-2 bg-slate-700 rounded-lg">關閉</button>
+            </div>
+        </div>
     `;
 }
 
@@ -62,15 +87,21 @@ window.openModal = (id) => {
     document.getElementById(id).classList.remove('hidden');
     if (id === 'modal-skills') renderSkills();
     if (id === 'modal-rebirth') renderRebirth();
+    if (id === 'modal-stats') renderStats();
+    if (id === 'modal-shop') renderShop();
+    if (id === 'modal-pets') renderPets();
+};
+
+window.addStat = (key, amt) => {
+    if(state.statPoints < amt) return;
+    state.stats[key] += amt; state.statPoints -= amt;
+    recalcPlayerStats(false); renderStats(); updateHUD();
 };
 
 window.upgradeParagon = () => {
     if (state.skillPoints < 10) return showToast('技能點不足 10 點！', 'text-rose-400');
-    state.skillPoints -= 10;
-    state.paragonLevel = (state.paragonLevel || 0) + 1;
-    sfx.playRebirth();
-    recalcPlayerStats(false);
-    renderSkills(); updateHUD();
+    state.skillPoints -= 10; state.paragonLevel = (state.paragonLevel || 0) + 1;
+    sfx.playRebirth(); recalcPlayerStats(false); renderSkills(); updateHUD();
     showToast(`🔥 巔峰突破成功！目前 Lv.${state.paragonLevel}`, 'text-rose-300');
 };
 
@@ -100,8 +131,7 @@ window.upgradeSkillMax = (id) => {
     const curLv = state.skills[id] || 0;
     if (state.skillPoints <= 0 || curLv >= maxLv) return;
     const up = Math.min(state.skillPoints, maxLv - curLv);
-    state.skillPoints -= up;
-    state.skills[id] += up;
+    state.skillPoints -= up; state.skills[id] += up;
     sfx.playLoot(); recalcPlayerStats(false); renderSkills(); updateHUD();
 };
 
@@ -110,54 +140,13 @@ window.upgradeTalentMax = (id) => {
     let curLv = state.rebirthTalents[id] || 0;
     while (curLv < t.maxLv) {
         const cost = t.costBase + Math.floor(curLv / 3);
-        if (state.crystals >= cost) {
-            state.crystals -= cost; state.rebirthTalents[id]++; curLv++;
-        } else break;
+        if (state.crystals >= cost) { state.crystals -= cost; state.rebirthTalents[id]++; curLv++; } else break;
     }
     sfx.playLoot(); recalcPlayerStats(false); renderRebirth(); updateHUD();
 };
 
-function renderSkills() {
-    document.getElementById('skill-free-pts').textContent = state.skillPoints;
-    document.getElementById('skills-list').innerHTML = SKILL_DB.map(s => {
-        const lv = state.skills[s.id] || 0, maxLv = 10 + state.rebirthCount * 5;
-        return `<div class="bg-slate-800 p-3 rounded-xl flex justify-between items-center">
-            <div><div class="font-bold text-sm">${s.name} <span class="text-xs text-amber-300">Lv.${lv}/${maxLv}</span></div></div>
-            <div class="flex gap-2">
-                <button onclick="window.upgradeSkillMax('${s.id}')" class="px-3 py-1 bg-amber-500 text-slate-900 text-xs font-bold rounded-lg">MAX</button>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-function renderRebirth() {
-    document.getElementById('rebirth-talents-list').innerHTML = REBIRTH_TALENTS.map(t => {
-        const lv = state.rebirthTalents[t.id] || 0;
-        return `<div class="bg-slate-800 p-3 rounded-xl flex justify-between items-center">
-            <div><div class="font-bold text-sm text-purple-300">${t.name} <span class="text-xs text-white">Lv.${lv}/${t.maxLv}</span></div></div>
-            <div class="flex gap-2">
-                <button onclick="window.upgradeTalentMax('${t.id}')" class="px-3 py-1 bg-amber-500 text-slate-900 text-xs font-bold rounded-lg">MAX</button>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-// 生成底部技能快捷欄
-export function initSkillHotbar() {
-    const hb = document.getElementById('skill-hotbar');
-    if (!hb) return;
-    hb.innerHTML = '';
-    // 篩選出主動技能並生成按鈕
-    SKILL_DB.filter(s => s.type === 'active').forEach(s => {
-        const btn = document.createElement('button');
-        btn.className = 'w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition';
-        // 點擊按鈕時，觸發 castSkill
-        btn.onclick = () => window.castSkill(s.id);
-        btn.innerHTML = `
-            <i class="fa-solid ${s.icon} text-lg" style="color: ${s.color}"></i>
-            <span class="text-[10px] text-slate-400 font-bold mt-0.5">${s.key}</span>
-            <div id="cd-${s.id}" class="cd-overlay" style="height: 0%"></div>
-        `;
-        hb.appendChild(btn);
-    });
-}
+window.teleportTo = (zoneId) => {
+    const z = ZONES[zoneId];
+    if (state.lv < z.minLv) return showToast(`等級不足！需 Lv.${z.minLv}`, 'text-rose-400');
+    player.x = z.spawnX; player.y = z.spawnY; player.targetX = null; player.targetY = null;
+    window.closeModal
