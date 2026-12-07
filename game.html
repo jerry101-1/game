@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>幻境傳說：轉生紀元 v3.0 - 2D 奇幻 RPG</title>
+    <title>幻境傳說：轉生紀元 v3.2 靈魂水晶擴充版 - 2D 奇幻 RPG</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@
                 <div class="flex items-center gap-1.5">
                     <span class="bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded text-xs font-bold" id="ui-rebirth">0轉</span>
                     <span class="font-bold text-sm sm:text-base text-white">Lv.<span id="ui-lv">1</span> 冒險者</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold">v3.0 終局版</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold">v3.1 穩定版</span>
                 </div>
                 <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700" id="ui-zone-name">晨曦安全村莊</span>
             </div>
@@ -186,6 +186,21 @@
             </div>
             <div class="text-xs font-bold text-slate-300 mb-2">靈魂水晶永恆強化</div>
             <div class="space-y-2 overflow-y-auto pr-1 flex-1" id="rebirth-talents-list"></div>
+            <div class="mt-3 pt-3 border-t border-slate-700 space-y-3 overflow-y-auto max-h-[42vh] pr-1">
+                <section>
+                    <div class="flex justify-between items-center mb-2"><div class="text-sm font-black text-cyan-300">🏺 遠古遺物</div><span class="text-[11px] text-purple-200">永久收藏型強化</span></div>
+                    <div id="soul-relics-list" class="space-y-2"></div>
+                </section>
+                <section class="pt-3 border-t border-slate-700">
+                    <div class="flex justify-between items-center mb-1"><div class="text-sm font-black text-amber-300">♾️ 無盡祝福</div><span class="text-[11px] text-slate-400">價格逐次上升，無等級上限</span></div>
+                    <p class="text-[10px] text-slate-400 mb-2">每次提升 0.5% 對應效果，適合長期消耗多餘水晶。</p>
+                    <div id="endless-blessings-list" class="space-y-2"></div>
+                </section>
+                <section class="pt-3 border-t border-slate-700">
+                    <div class="flex justify-between items-center mb-2"><div class="text-sm font-black text-pink-300">✨ 靈魂外觀</div><span class="text-[11px] text-slate-400">純視覺收藏，不影響數值</span></div>
+                    <div id="soul-cosmetics-list" class="grid grid-cols-2 gap-2"></div>
+                </section>
+            </div>
         </div>
 
         <div id="modal-shop" class="hidden glass-panel w-full max-w-2xl rounded-2xl p-5 shadow-2xl max-h-[88vh] flex flex-col">
@@ -262,7 +277,8 @@ let width = window.innerWidth, height = window.innerHeight;
 
 const WORLD_W = 4800, WORLD_H = 3600, ZONE_SIZE = 1200;
 const ATTACK_RANGE = 82, MAGNET_RANGE = 260, MAX_PARTICLES = 400, MAX_PETS = 12;
-const SAVE_KEY = 'fantasy_rpg_save_v3', SAVE_VERSION = 3;
+const SAVE_KEY = 'fantasy_rpg_save_v3', SAVE_BACKUP_KEY = 'fantasy_rpg_save_v3_backup', SAVE_VERSION = 3.2;
+const AUTO_BATTLE_RANGE = 560, HUD_UPDATE_INTERVAL = 0.15;
 
 // 十二大區域定義 (加入 minLv 等級限制)
 const ZONES = {
@@ -280,31 +296,29 @@ const ZONES = {
     origin_throne: { id: 'origin_throne', name: '創世神話王座', lvRange: 'Lv.215+', minLv: 215, xMin: 3600, xMax: 4800, yMin: 2400, yMax: 3600, bg: '#361926', grid: '#4a2234', spawnX: 3850, spawnY: 2650, monsterTypes: ['omega_valkyrie', 'eternal_judicator', 'origin_creator'] }
 };
 
-// 離屏畫布快取
-const bgCacheCanvas = document.createElement('canvas');
-bgCacheCanvas.width = WORLD_W; bgCacheCanvas.height = WORLD_H;
-const bgCacheCtx = bgCacheCanvas.getContext('2d');
-function buildWorldBackgroundCache() {
-    Object.values(ZONES).forEach(zone => {
-        bgCacheCtx.fillStyle = zone.bg;
-        bgCacheCtx.fillRect(zone.xMin, zone.yMin, zone.xMax - zone.xMin, zone.yMax - zone.yMin);
-        bgCacheCtx.strokeStyle = zone.grid; bgCacheCtx.lineWidth = 1;
-        const step = 80;
-        for (let x = zone.xMin; x <= zone.xMax; x += step) { bgCacheCtx.beginPath(); bgCacheCtx.moveTo(x, zone.yMin); bgCacheCtx.lineTo(x, zone.yMax); bgCacheCtx.stroke(); }
-        for (let y = zone.yMin; y <= zone.yMax; y += step) { bgCacheCtx.beginPath(); bgCacheCtx.moveTo(zone.xMin, y); bgCacheCtx.lineTo(zone.xMax, y); bgCacheCtx.stroke(); }
-        bgCacheCtx.fillStyle = 'rgba(255, 255, 255, 0.06)'; bgCacheCtx.font = 'bold 40px "Noto Sans TC"'; bgCacheCtx.textAlign = 'center';
-        bgCacheCtx.fillText(`${zone.name} (${zone.lvRange})`, (zone.xMin + zone.xMax) / 2, (zone.yMin + zone.yMax) / 2);
-    });
-    bgCacheCtx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; bgCacheCtx.lineWidth = 4;
-    bgCacheCtx.beginPath();
-    bgCacheCtx.moveTo(1200, 0); bgCacheCtx.lineTo(1200, WORLD_H);
-    bgCacheCtx.moveTo(2400, 0); bgCacheCtx.lineTo(2400, WORLD_H);
-    bgCacheCtx.moveTo(3600, 0); bgCacheCtx.lineTo(3600, WORLD_H);
-    bgCacheCtx.moveTo(0, 1200); bgCacheCtx.lineTo(WORLD_W, 1200);
-    bgCacheCtx.moveTo(0, 2400); bgCacheCtx.lineTo(WORLD_W, 2400);
-    bgCacheCtx.stroke();
+// v3.1：不再配置 4800x3600 的常駐背景畫布；只繪製目前鏡頭看得到的區域。
+function drawVisibleWorldBackground(camX, camY) {
+    const viewRight = camX + width, viewBottom = camY + height;
+    for (const zone of Object.values(ZONES)) {
+        if (zone.xMax < camX || zone.xMin > viewRight || zone.yMax < camY || zone.yMin > viewBottom) continue;
+        ctx.fillStyle = zone.bg;
+        ctx.fillRect(zone.xMin, zone.yMin, zone.xMax - zone.xMin, zone.yMax - zone.yMin);
+        ctx.strokeStyle = zone.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const firstX = Math.max(zone.xMin, Math.ceil(Math.max(zone.xMin, camX) / 80) * 80);
+        const lastX = Math.min(zone.xMax, viewRight);
+        for (let x = firstX; x <= lastX; x += 80) { ctx.moveTo(x, Math.max(zone.yMin, camY)); ctx.lineTo(x, Math.min(zone.yMax, viewBottom)); }
+        const firstY = Math.max(zone.yMin, Math.ceil(Math.max(zone.yMin, camY) / 80) * 80);
+        const lastY = Math.min(zone.yMax, viewBottom);
+        for (let y = firstY; y <= lastY; y += 80) { ctx.moveTo(Math.max(zone.xMin, camX), y); ctx.lineTo(Math.min(zone.xMax, viewRight), y); }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.font = 'bold 40px "Noto Sans TC"';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${zone.name} (${zone.lvRange})`, (zone.xMin + zone.xMax) / 2, (zone.yMin + zone.yMax) / 2);
+    }
 }
-buildWorldBackgroundCache();
 
 const VILLAGE_OBJECTS = [
     { id: 'fountain', name: '生命治療泉水', x: 600, y: 450, radius: 45, color: '#38bdf8', icon: '⛲', action: 'heal' },
@@ -357,21 +371,43 @@ const PET_TYPES = [
 
 const SKILL_DB = [
     { id: 'whirlwind', name: '旋風斬', type: 'active', key: '1', icon: 'fa-hurricane', color: '#f59e0b', cd: 3.5, mp: 12, desc: '揮舞武器對周圍所有敵人造成 180% (+25%/級) 物理範圍傷害。' },
-    { id: 'fireball', name: '爆裂火球術', type: 'active', key: '2', icon: 'fa-fire', color: '#ef4444', cd: 4.5, mp: 18, desc: '朝最近敵人發射追蹤火球，引發爆炸造成 240% (+35%/級) 魔法傷害。' },
-    { id: 'heal_light', name: '聖光治癒', type: 'active', key: '3', icon: 'fa-hand-holding-heart', color: '#10b981', cd: 8.0, mp: 22, desc: '立即恢復 30% (+4%/級) 最大生命值並淨化負面狀態。' },
-    { id: 'wind_step', name: '疾風幻影步', type: 'active', key: '4', icon: 'fa-wind', color: '#38bdf8', cd: 7.0, mp: 15, desc: '短時間內移動速度與攻速大幅提升 50% (+5%/級)，持續 4 秒。' },
+    { id: 'fireball', name: '爆裂火球術', type: 'active', key: '2', icon: 'fa-fire', color: '#ef4444', cd: 4.5, mp: 18, desc: '朝最近敵人發射追蹤火球，命中造成 240% (+35%/級) 魔法傷害。' },
+    { id: 'heal_light', name: '聖光治癒', type: 'active', key: '3', icon: 'fa-hand-holding-heart', color: '#10b981', cd: 8.0, mp: 22, desc: '立即恢復 30% (+4%/級) 最大生命值。' },
+    { id: 'wind_step', name: '疾風幻影步', type: 'active', key: '4', icon: 'fa-wind', color: '#38bdf8', cd: 7.0, mp: 15, desc: '持續 4 秒，提升移動速度與普通攻擊速度；技能等級越高，效果越強。' },
     { id: 'passive_might', name: '狂戰士血脈 (被動)', type: 'passive', icon: 'fa-fist-raised', color: '#fb7185', desc: '永久提升基礎攻擊力 8% / 級。' },
     { id: 'passive_wisdom', name: '魔力源泉 (被動)', type: 'passive', icon: 'fa-hat-wizard', color: '#818cf8', desc: '永久提升每秒魔力回復與技能傷害 8% / 級。' }
 ];
 function getMaxSkillLv() { return 10 + (state.rebirthCount || 0) * 5; }
 
 const REBIRTH_TALENTS = [
-    { id: 'rb_atk', name: '神力覺醒', maxLv: 100, costBase: 1, desc: '每級永久增加 15% 最終攻擊力' },
-    { id: 'rb_hp', name: '不朽體魄', maxLv: 100, costBase: 1, desc: '每級永久增加 15% 最大生命值' },
-    { id: 'rb_exp', name: '賢者智慧', maxLv: 100, costBase: 2, desc: '每級永久增加 20% 經驗值獲取' },
-    { id: 'rb_gold', name: '貪婪之手', maxLv: 100, costBase: 2, desc: '每級永久增加 20% 金幣與掉寶率' },
-    { id: 'rb_crit_dmg', name: '毀滅暴擊', maxLv: 100, costBase: 3, desc: '每級永久增加 10% 暴擊傷害倍率' },
-    { id: 'rb_haste', name: '時間掌控', maxLv: 50, costBase: 4, desc: '每級永久縮短 1% 技能冷卻與攻速間隔' }
+    { id: 'rb_atk', name: '神力覺醒', maxLv: 100, costBase: 1, desc: '每級永久增加 4% 最終攻擊力' },
+    { id: 'rb_hp', name: '不朽體魄', maxLv: 100, costBase: 1, desc: '每級永久增加 4% 最大生命值' },
+    { id: 'rb_exp', name: '賢者智慧', maxLv: 100, costBase: 2, desc: '每級永久增加 5% 經驗值獲取' },
+    { id: 'rb_gold', name: '貪婪之手', maxLv: 100, costBase: 2, desc: '每級永久增加 5% 金幣與少量掉寶率' },
+    { id: 'rb_crit_dmg', name: '毀滅暴擊', maxLv: 100, costBase: 3, desc: '每級永久增加 4% 暴擊傷害倍率' },
+    { id: 'rb_haste', name: '時間掌控', maxLv: 50, costBase: 4, desc: '每級永久縮短 0.5% 技能冷卻與攻速間隔' }
+];
+
+const SOUL_RELICS = [
+    { id:'relic_power', name:'戰神殘片', icon:'⚔️', cost:35, desc:'永久增加 5% 最終攻擊力。' },
+    { id:'relic_heart', name:'生命古核', icon:'💠', cost:35, desc:'永久增加 5% 最大生命值。' },
+    { id:'relic_sage', name:'賢者之眼', icon:'🔮', cost:45, desc:'永久增加 8% 經驗值獲取。' },
+    { id:'relic_greed', name:'貪婪金印', icon:'🪙', cost:45, desc:'永久增加 8% 金幣獲取。' },
+    { id:'relic_fortune', name:'命運羅盤', icon:'🧭', cost:55, desc:'普通怪物裝備掉落率增加 4%。' },
+    { id:'relic_critical', name:'破界晶核', icon:'💥', cost:65, desc:'永久增加 2% 暴擊率。' }
+];
+const ENDLESS_BLESSINGS = [
+    { id:'might', name:'無盡神力', icon:'⚔️', desc:'最終攻擊力 +0.5% / 級' },
+    { id:'vitality', name:'無盡生命', icon:'❤️', desc:'最大生命值 +0.5% / 級' },
+    { id:'fortune', name:'無盡財運', icon:'🪙', desc:'金幣獲取 +0.5% / 級' },
+    { id:'wisdom', name:'無盡智慧', icon:'📘', desc:'經驗值獲取 +0.5% / 級' }
+];
+const SOUL_COSMETICS = [
+    { id:'aura_violet', name:'紫晶星環', icon:'🟣', cost:25, color:'#c084fc' },
+    { id:'aura_azure', name:'蒼穹靈焰', icon:'🔵', cost:35, color:'#38bdf8' },
+    { id:'aura_emerald', name:'翡翠光環', icon:'🟢', cost:45, color:'#34d399' },
+    { id:'aura_solar', name:'太陽聖輝', icon:'🟡', cost:60, color:'#fbbf24' },
+    { id:'aura_rose', name:'緋紅星塵', icon:'🔴', cost:75, color:'#fb7185' }
 ];
 
 const RARITIES = {
@@ -395,6 +431,7 @@ function defaultSaveState() {
         stats: { str: 5, agi: 5, vit: 5, int: 5 },
         skills: { whirlwind: 1, fireball: 0, heal_light: 0, wind_step: 0, passive_might: 0, passive_wisdom: 0 },
         rebirthTalents: { rb_atk: 0, rb_hp: 0, rb_exp: 0, rb_gold: 0, rb_crit_dmg: 0, rb_haste: 0 },
+        soulRelics: [], endlessBlessings: { might: 0, vitality: 0, fortune: 0, wisdom: 0 }, soulCosmetics: [], activeSoulCosmetic: null,
         equipped: {
             weapon: { id: 'starter_sword', name: '見習生鐵劍', slot: 'weapon', rarity: 'common', atk: 6, hp: 0, crit: 0, plus: 0 },
             armor: { id: 'starter_cloth', name: '粗布冒險衣', slot: 'armor', rarity: 'common', atk: 0, hp: 35, crit: 0, plus: 0 },
@@ -408,59 +445,136 @@ function defaultSaveState() {
 
 function sanitizeNumber(val, fallback) { const n = Number(val); return Number.isFinite(n) ? n : fallback; }
 
+function clampSaveNumber(value, fallback, min = 0, max = 1000000000) {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+function sanitizeEquipment(item, expectedSlot = null) {
+    if (!item || typeof item !== 'object' || !['weapon', 'armor', 'accessory'].includes(item.slot) || !RARITIES[item.rarity]) return null;
+    if (expectedSlot && item.slot !== expectedSlot) return null;
+    const safeName = String(item.name || '未知裝備').replace(/[<>"'`]/g, '').slice(0, 60) || '未知裝備';
+    return {
+        id: String(item.id || ('eq_' + Math.random().toString(36).slice(2, 10))).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+        name: safeName,
+        slot: item.slot,
+        rarity: item.rarity,
+        atk: clampSaveNumber(item.atk, 0, 0, 100000000),
+        hp: clampSaveNumber(item.hp, 0, 0, 100000000),
+        crit: clampSaveNumber(item.crit, 0, 0, 0.85),
+        plus: Math.floor(clampSaveNumber(item.plus, 0, 0, 999))
+    };
+}
+
 function deepMergeSave(parsed) {
     const def = defaultSaveState();
-    if (!parsed || typeof parsed !== 'object') return def;
-    const cleanStats = {}; for (const k of Object.keys(def.stats)) cleanStats[k] = Math.max(5, sanitizeNumber(parsed.stats?.[k], def.stats[k]));
-    const cleanSkills = {}; for (const k of Object.keys(def.skills)) cleanSkills[k] = Math.max(0, sanitizeNumber(parsed.skills?.[k], def.skills[k]));
-    const cleanTalents = {}; for (const k of Object.keys(def.rebirthTalents)) cleanTalents[k] = Math.max(0, sanitizeNumber(parsed.rebirthTalents?.[k], def.rebirthTalents[k]));
-    const validPets = (Array.isArray(parsed.pets) ? parsed.pets : []).filter(p => p && p.uid && PET_TYPES.some(t => t.id === p.typeId)).map(p => ({ uid: String(p.uid), typeId: p.typeId, lv: Math.max(1, sanitizeNumber(p.lv, 1)), exp: Math.max(0, sanitizeNumber(p.exp, 0)) }));
-    
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return def;
+    const rebirthCount = Math.floor(clampSaveNumber(parsed.rebirthCount, 0, 0, 10000));
+    const maxSkillLv = 10 + rebirthCount * 5;
+    const cleanStats = {};
+    for (const k of Object.keys(def.stats)) cleanStats[k] = Math.floor(clampSaveNumber(parsed.stats?.[k], def.stats[k], 5, 10000000));
+    const cleanSkills = {};
+    for (const k of Object.keys(def.skills)) cleanSkills[k] = Math.floor(clampSaveNumber(parsed.skills?.[k], def.skills[k], 0, maxSkillLv));
+    const talentCaps = Object.fromEntries(REBIRTH_TALENTS.map(t => [t.id, t.maxLv]));
+    const cleanTalents = {};
+    for (const k of Object.keys(def.rebirthTalents)) cleanTalents[k] = Math.floor(clampSaveNumber(parsed.rebirthTalents?.[k], def.rebirthTalents[k], 0, talentCaps[k] || 0));
+    const soulRelics = Array.isArray(parsed.soulRelics) ? [...new Set(parsed.soulRelics.filter(id => SOUL_RELICS.some(r => r.id === id)))] : [];
+    const endlessBlessings = {};
+    for (const b of ENDLESS_BLESSINGS) endlessBlessings[b.id] = Math.floor(clampSaveNumber(parsed.endlessBlessings?.[b.id], 0, 0, 1000000000000));
+    const soulCosmetics = Array.isArray(parsed.soulCosmetics) ? [...new Set(parsed.soulCosmetics.filter(id => SOUL_COSMETICS.some(c => c.id === id)))] : [];
+    const activeSoulCosmetic = soulCosmetics.includes(parsed.activeSoulCosmetic) ? parsed.activeSoulCosmetic : null;
+
+    const rawPets = Array.isArray(parsed.pets) ? parsed.pets : def.pets;
+    const validPets = rawPets.filter(p => p && p.uid && PET_TYPES.some(t => t.id === p.typeId))
+        .slice(0, MAX_PETS)
+        .map(p => ({
+            uid: String(p.uid).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48),
+            typeId: p.typeId,
+            lv: Math.floor(clampSaveNumber(p.lv, 1, 1, 100000)),
+            exp: clampSaveNumber(p.exp, 0, 0, 1000000000)
+        })).filter(p => p.uid);
+    const pets = validPets;
+    const equippedSource = parsed.equipped && typeof parsed.equipped === 'object' ? parsed.equipped : {};
+    const equipped = {
+        weapon: sanitizeEquipment(equippedSource.weapon, 'weapon') || def.equipped.weapon,
+        armor: sanitizeEquipment(equippedSource.armor, 'armor') || def.equipped.armor,
+        accessory: sanitizeEquipment(equippedSource.accessory, 'accessory')
+    };
+    const bag = (Array.isArray(parsed.bag) ? parsed.bag : [])
+        .map(item => sanitizeEquipment(item))
+        .filter(Boolean).slice(0, 30);
+    const wantedPetUid = String(parsed.activePetUid || '');
+    const activePetUid = pets.some(p => p.uid === wantedPetUid) ? wantedPetUid : (pets[0]?.uid || null);
+    const now = Date.now();
+    const lastSaveTime = clampSaveNumber(parsed.lastSaveTime, now, 0, now);
+
     return {
-        version: SAVE_VERSION, lastSaveTime: sanitizeNumber(parsed.lastSaveTime, Date.now()),
-        lv: Math.max(1, sanitizeNumber(parsed.lv, def.lv)), exp: Math.max(0, sanitizeNumber(parsed.exp, def.exp)),
-        gold: Math.max(0, sanitizeNumber(parsed.gold, def.gold)), crystals: Math.max(0, sanitizeNumber(parsed.crystals, def.crystals)),
-        rebirthCount: Math.max(0, sanitizeNumber(parsed.rebirthCount, def.rebirthCount)), statPoints: Math.max(0, sanitizeNumber(parsed.statPoints, def.statPoints)),
-        skillPoints: Math.max(0, sanitizeNumber(parsed.skillPoints, def.skillPoints)), stats: cleanStats, skills: cleanSkills, rebirthTalents: cleanTalents,
-        equipped: {
-            weapon: parsed.equipped?.weapon || def.equipped.weapon,
-            armor: parsed.equipped?.armor || def.equipped.armor,
-            accessory: parsed.equipped?.accessory || null
-        },
-        bag: (Array.isArray(parsed.bag) ? parsed.bag : []).filter(it => it && it.slot && RARITIES[it.rarity]),
-        pets: validPets.length > 0 ? validPets : def.pets,
-        activePetUid: parsed.activePetUid || (validPets[0]?.uid ?? def.activePetUid)
+        version: SAVE_VERSION, lastSaveTime,
+        lv: Math.floor(clampSaveNumber(parsed.lv, def.lv, 1, 100000)),
+        exp: clampSaveNumber(parsed.exp, def.exp, 0, 1000000000000),
+        gold: clampSaveNumber(parsed.gold, def.gold, 0, 1000000000000),
+        crystals: clampSaveNumber(parsed.crystals, def.crystals, 0, 1000000000),
+        rebirthCount,
+        statPoints: Math.floor(clampSaveNumber(parsed.statPoints, def.statPoints, 0, 1000000000)),
+        skillPoints: Math.floor(clampSaveNumber(parsed.skillPoints, def.skillPoints, 0, 1000000000)),
+        stats: cleanStats, skills: cleanSkills, rebirthTalents: cleanTalents, soulRelics, endlessBlessings, soulCosmetics, activeSoulCosmetic,
+        equipped, bag, pets, activePetUid
     };
 }
 
 let state = defaultSaveState();
 
 function saveGame(showMsg = false) {
-    try { state.lastSaveTime = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(state)); if (showMsg) showToast('遊戲進度已儲存！', 'text-emerald-300'); } catch (e) {}
+    try {
+        state.lastSaveTime = Date.now();
+        const previous = localStorage.getItem(SAVE_KEY);
+        if (previous) {
+            try { JSON.parse(previous); localStorage.setItem(SAVE_BACKUP_KEY, previous); } catch (_) { /* 不備份已損壞的舊資料 */ }
+        }
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        if (showMsg) showToast('遊戲進度已儲存！', 'text-emerald-300');
+        return true;
+    } catch (e) {
+        if (showMsg) showToast('存檔失敗：瀏覽器儲存空間可能不足。', 'text-rose-400');
+        return false;
+    }
 }
 
 function loadGame() {
+    let raw = null, loadedFromBackup = false;
     try {
-        const raw = localStorage.getItem(SAVE_KEY);
+        raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
             const parsed = JSON.parse(raw);
-            const now = Date.now(); const lastTime = sanitizeNumber(parsed.lastSaveTime, now);
+            const now = Date.now();
+            const lastTime = clampSaveNumber(parsed.lastSaveTime, now, 0, now);
             state = deepMergeSave(parsed);
-            const offlineSec = Math.floor((now - lastTime) / 1000);
+            const offlineSec = Math.max(0, Math.floor((now - lastTime) / 1000));
             if (offlineSec >= 60) {
                 const cappedSec = Math.min(offlineSec, 8 * 3600);
-                const expGain = Math.floor(cappedSec * (3 + state.lv * 1.5) * (1 + state.rebirthCount * 0.4));
-                const goldGain = Math.floor(cappedSec * (2 + state.lv * 1.0) * (1 + state.rebirthCount * 0.3));
+                const expGain = Math.floor(cappedSec * (3 + state.lv * 1.5) * (1 + state.rebirthCount * 0.4) * (1 + state.rebirthTalents.rb_exp * 0.05) * (1 + (state.endlessBlessings?.wisdom || 0) * 0.005) * (state.soulRelics?.includes('relic_sage') ? 1.08 : 1));
+                const goldGain = Math.floor(cappedSec * (2 + state.lv) * (1 + state.rebirthCount * 0.3) * (1 + state.rebirthTalents.rb_gold * 0.05) * (1 + (state.endlessBlessings?.fortune || 0) * 0.005) * (state.soulRelics?.includes('relic_greed') ? 1.08 : 1));
                 gainExp(expGain); state.gold += goldGain;
                 const mins = Math.floor(cappedSec / 60);
-                document.getElementById('offline-duration-text').textContent = `你離線修行了 ${mins} 分鐘，幻獸夥伴為你帶來了豐厚戰利品：`;
+                document.getElementById('offline-duration-text').textContent = `你離線修行了 ${mins} 分鐘，獲得經驗與金幣：`;
                 document.getElementById('offline-exp-val').textContent = `+${expGain.toLocaleString()} EXP`;
                 document.getElementById('offline-gold-val').textContent = `+${goldGain.toLocaleString()} 金幣`;
                 openModal('modal-offline');
-                saveGame(false);
             }
+            saveGame(false);
+            return;
         }
-    } catch (e) { state = defaultSaveState(); }
+    } catch (e) {
+        try {
+            const backup = localStorage.getItem(SAVE_BACKUP_KEY);
+            if (backup) { state = deepMergeSave(JSON.parse(backup)); loadedFromBackup = true; }
+            else state = defaultSaveState();
+        } catch (_) { state = defaultSaveState(); }
+    }
+    if (loadedFromBackup) {
+        showToast('主要存檔無法讀取，已載入最近一次備份。', 'text-amber-300');
+        saveGame(false); // 以備份資料修復主要存檔
+    }
 }
 window.addEventListener('beforeunload', () => saveGame(false));
 
@@ -468,7 +582,7 @@ window.addEventListener('beforeunload', () => saveGame(false));
 const player = {
     x: 600, y: 600, radius: 18, hp: 100, maxHp: 100, mp: 50, maxMp: 50, atk: 15, def: 5, crit: 0.05, speed: 220,
     facing: 0, attackTimer: 0, attackCooldown: 0.55, swingAnim: 0, windStepTimer: 0, levelUpBeamTimer: 0,
-    autoBattle: false, autoSkill: true, autoLoot: true, targetX: null, targetY: null,
+    autoBattle: false, autoSkill: true, autoLoot: true, targetX: null, targetY: null, justRespawned: false,
     skillCooldowns: { whirlwind: 0, fireball: 0, heal_light: 0, wind_step: 0 }
 };
 const petEntity = { x: 565, y: 620, attackTimer: 0, healTimer: 0 };
@@ -486,9 +600,9 @@ function recalcPlayerStats(fullRestore = false) {
     const { str, agi, vit, int } = state.stats;
     const rbMult = 1 + state.rebirthCount * 0.25;
     const mightMult = 1 + (state.skills.passive_might || 0) * 0.08;
-    const rbAtkMult = 1 + (state.rebirthTalents.rb_atk || 0) * 0.15;
-    const rbHpMult = 1 + (state.rebirthTalents.rb_hp || 0) * 0.15;
-    const hasteMult = Math.max(0.35, 1 - (state.rebirthTalents.rb_haste || 0) * 0.01);
+    const rbAtkMult = (1 + (state.rebirthTalents.rb_atk || 0) * 0.04) * (1 + (state.endlessBlessings?.might || 0) * 0.005) * (state.soulRelics?.includes('relic_power') ? 1.05 : 1);
+    const rbHpMult = (1 + (state.rebirthTalents.rb_hp || 0) * 0.04) * (1 + (state.endlessBlessings?.vitality || 0) * 0.005) * (state.soulRelics?.includes('relic_heart') ? 1.05 : 1);
+    const hasteMult = Math.max(0.5, 1 - (state.rebirthTalents.rb_haste || 0) * 0.005);
     let eqAtk = 0, eqHp = 0, eqCrit = 0;
     for (const slot of ['weapon', 'armor', 'accessory']) {
         const it = state.equipped[slot];
@@ -509,7 +623,7 @@ function recalcPlayerStats(fullRestore = false) {
     player.maxHp = Math.floor(baseHp * rbMult * rbHpMult);
     player.maxMp = Math.floor((40 + state.lv * 6 + int * 10) * rbMult);
     player.def = Math.floor((3 + state.lv * 1.5 + vit * 1.5 + agi * 1.2) * rbMult);
-    player.crit = Math.min(0.85, 0.05 + agi * 0.004 + eqCrit + petCrit);
+    player.crit = Math.min(0.85, 0.05 + agi * 0.004 + eqCrit + petCrit + (state.soulRelics?.includes('relic_critical') ? 0.02 : 0));
     const windBonus = player.windStepTimer > 0 ? Math.min(1.85, 1.35 + (state.skills.wind_step || 1) * 0.02) : 1.0;
     const rawSpdBonus = agi * 1.2 + Math.min(160, petSpd * 0.6);
     const cappedSpdBonus = 240 * (rawSpdBonus / (rawSpdBonus + 300));
@@ -524,6 +638,7 @@ class Monster {
         const template = MONSTER_DB[typeKey];
         this.uid = 'm_' + Math.random().toString(36).slice(2, 10); this.typeKey = typeKey; this.name = template.name; this.boss = template.boss;
         this.color = template.color; this.radius = template.radius; this.speed = template.speed; this.x = x; this.y = y;
+        this.zoneId = getZoneAt(x, y).id; this.spawnX = x; this.spawnY = y;
         this.dead = false; this.hitFlash = 0; this.attackTimer = 0;
         const bonusLv = Math.min(state.rebirthCount * 5, 60);
         const effectiveLv = template.lv + bonusLv;
@@ -537,11 +652,17 @@ class Monster {
         if (this.dead) return;
         if (this.hitFlash > 0) this.hitFlash -= dt;
         if (this.attackTimer > 0) this.attackTimer -= dt;
+        if (player.justRespawned) return;
+        const playerZone = getZoneAt(player.x, player.y);
+        if (playerZone.id === 'village' || playerZone.id !== this.zoneId) return;
         const dx = player.x - this.x, dy = player.y - this.y, dist = Math.hypot(dx, dy);
-        if (currentZone.id === 'village' || !canEnter(this.x, this.y)) return;
+        const zone = ZONES[this.zoneId];
+        if (!zone || state.lv < zone.minLv) return;
         const aggroRange = this.boss ? 420 : 300, attackReach = this.radius + player.radius + 14;
         if (dist < aggroRange && dist > attackReach) {
-            this.x += (dx / dist) * this.speed * dt; this.y += (dy / dist) * this.speed * dt;
+            const step = Math.min(this.speed * dt, Math.max(0, dist - attackReach));
+            this.x = Math.max(zone.xMin + this.radius, Math.min(zone.xMax - this.radius, this.x + (dx / dist) * step));
+            this.y = Math.max(zone.yMin + this.radius, Math.min(zone.yMax - this.radius, this.y + (dy / dist) * step));
         } else if (dist <= attackReach && this.attackTimer <= 0) {
             this.attackTimer = 1.1;
             const reduce = player.def / (player.def + this.atk * 2 + 50);
@@ -549,7 +670,7 @@ class Monster {
             player.hp = Math.max(0, player.hp - dmg);
             spawnFloatingText(player.x, player.y - 24, `-${dmg}`, '#f43f5e', 16);
             triggerScreenShake(this.boss ? 7 : 3);
-            if (player.hp <= 0) handlePlayerDeath();
+            if (player.hp <= 0) { handlePlayerDeath(); return; }
         }
     }
     render(ctx) {
@@ -571,14 +692,27 @@ class Monster {
 
 // ================= 5. 輸入控制與戰鬥 =================
 const keys = {};
+function clearMovementKeys() { Object.keys(keys).forEach(k => { keys[k] = false; }); }
+function gameInputBlocked() {
+    const backdrop = document.getElementById('modal-backdrop');
+    const active = document.activeElement;
+    const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+    return (backdrop && !backdrop.classList.contains('hidden')) || typing;
+}
 window.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(); keys[k] = true;
-    if (e.code === 'Space') { e.preventDefault(); playerBasicAttack(); }
-    else if (k === '1') castSkill('whirlwind'); else if (k === '2') castSkill('fireball');
-    else if (k === '3') castSkill('heal_light'); else if (k === '4') castSkill('wind_step');
-    else if (k === 'f') triggerInteraction();
+    const k = e.key.toLowerCase();
+    if (gameInputBlocked()) { clearMovementKeys(); return; }
+    keys[k] = true;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) playerBasicAttack(); }
+    else if (!e.repeat && k === '1') castSkill('whirlwind');
+    else if (!e.repeat && k === '2') castSkill('fireball');
+    else if (!e.repeat && k === '3') castSkill('heal_light');
+    else if (!e.repeat && k === '4') castSkill('wind_step');
+    else if (!e.repeat && k === 'f') triggerInteraction();
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener('blur', clearMovementKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearMovementKeys(); });
 
 canvas.addEventListener('pointerdown', e => {
     sfx.init();
@@ -595,14 +729,13 @@ miniCanvas.addEventListener('pointerdown', e => {
 });
 
 // 尋找最近的怪物 (加入 onlyUnlocked 參數，用於自動戰鬥)
-function findNearestMonster(maxRange = Infinity, onlyUnlocked = false) {
+function findNearestMonster(maxRange = Infinity, onlyUnlocked = false, sameZoneOnly = false) {
     let best = null, bestDist = maxRange;
     for (const m of monsters) {
         if (m.dead) continue;
-        if (onlyUnlocked) {
-            const mZone = getZoneAt(m.x, m.y);
-            if (state.lv < (mZone.minLv || 1)) continue;
-        }
+        const mZone = getZoneAt(m.x, m.y);
+        if (onlyUnlocked && state.lv < (mZone.minLv || 1)) continue;
+        if (sameZoneOnly && mZone.id !== currentZone.id) continue;
         const d = Math.hypot(m.x - player.x, m.y - player.y) - m.radius;
         if (d < bestDist) { bestDist = d; best = m; }
     }
@@ -617,7 +750,7 @@ function playerBasicAttack() {
     if (target) {
         player.facing = Math.atan2(target.y - player.y, target.x - player.x);
         const isCrit = Math.random() < player.crit;
-        const critDmgMult = 1.85 + (state.rebirthTalents.rb_crit_dmg || 0) * 0.10;
+        const critDmgMult = 1.85 + (state.rebirthTalents.rb_crit_dmg || 0) * 0.04;
         const dmg = player.atk * (isCrit ? critDmgMult : 1.0) * (0.9 + Math.random() * 0.2);
         dealDamageToMonster(target, dmg, isCrit);
     }
@@ -629,10 +762,10 @@ function castSkill(skillId) {
     if (!skill || skill.type !== 'active' || lv <= 0) return;
     if (player.skillCooldowns[skillId] > 0) return;
     if (player.mp < skill.mp) { showToast('魔力不足！', 'text-sky-400'); return; }
-    const hasteMult = Math.max(0.35, 1 - (state.rebirthTalents.rb_haste || 0) * 0.01);
+    const hasteMult = Math.max(0.5, 1 - (state.rebirthTalents.rb_haste || 0) * 0.005);
     player.mp -= skill.mp; player.skillCooldowns[skillId] = skill.cd * hasteMult;
     const wisdomMult = 1 + (state.skills.passive_wisdom * 0.08);
-    const critDmgMult = 1.7 + (state.rebirthTalents.rb_crit_dmg || 0) * 0.10;
+    const critDmgMult = 1.7 + (state.rebirthTalents.rb_crit_dmg || 0) * 0.04;
     if (skillId === 'whirlwind') {
         sfx.playSlash(); triggerScreenShake(5);
         const mult = (1.8 + (lv - 1) * 0.25) * wisdomMult;
@@ -672,20 +805,25 @@ function dealDamageToMonster(m, rawDmg, isCrit, color = '#ffffff', fontSize = 16
 
 function onMonsterKilled(m) {
     m.dead = true;
-    const expMult = 1 + (state.rebirthTalents.rb_exp || 0) * 0.20, goldMult = 1 + (state.rebirthTalents.rb_gold || 0) * 0.20;
+    const expMult = (1 + (state.rebirthTalents.rb_exp || 0) * 0.05) * (1 + (state.endlessBlessings?.wisdom || 0) * 0.005) * (state.soulRelics?.includes('relic_sage') ? 1.08 : 1), goldMult = (1 + (state.rebirthTalents.rb_gold || 0) * 0.05) * (1 + (state.endlessBlessings?.fortune || 0) * 0.005) * (state.soulRelics?.includes('relic_greed') ? 1.08 : 1);
     const expGain = Math.floor(m.exp * expMult), goldGain = Math.floor(m.gold * goldMult);
     gainExp(expGain); state.gold += goldGain;
     spawnParticles(m.x, m.y, m.color, m.boss ? 35 : 14); spawnFloatingText(m.x, m.y - 10, `+${goldGain}G  +${expGain}EXP`, '#fbbf24', 13);
     const activePet = state.pets.find(p => p.uid === state.activePetUid);
     if (activePet) {
         activePet.exp += Math.max(1, Math.floor(expGain * 0.35));
-        const petNeed = activePet.lv * 60;
-        if (activePet.exp >= petNeed) {
-            activePet.exp -= petNeed; activePet.lv++;
-            recalcPlayerStats(false); showToast(`🐾 寵物升級至 Lv.${activePet.lv}！`, 'text-pink-300');
+        let petLevelsGained = 0;
+        while (activePet.exp >= activePet.lv * 60 && petLevelsGained < 100) {
+            activePet.exp -= activePet.lv * 60;
+            activePet.lv++;
+            petLevelsGained++;
+        }
+        if (petLevelsGained > 0) {
+            recalcPlayerStats(false);
+            showToast(`🐾 寵物升級至 Lv.${activePet.lv}！`, 'text-pink-300');
         }
     }
-    const dropChance = m.boss ? 1.0 : Math.min(0.65, 0.24 + (state.rebirthTalents.rb_gold || 0) * 0.015);
+    const dropChance = m.boss ? 1.0 : Math.min(0.75, 0.24 + (state.rebirthTalents.rb_gold || 0) * 0.015 + (state.soulRelics?.includes('relic_fortune') ? 0.04 : 0));
     if (Math.random() < dropChance) {
         const eq = generateRandomEquipment(m.lv, m.boss);
         groundItems.push({ uid: 'drop_' + Math.random().toString(36).slice(2, 10), x: m.x + (Math.random() - 0.5) * 30, y: m.y + (Math.random() - 0.5) * 30, item: eq, life: 60 });
@@ -720,8 +858,14 @@ function gainExp(amount) {
 }
 
 function handlePlayerDeath() {
-    player.x = ZONES.village.spawnX; player.y = ZONES.village.spawnY; player.targetX = null; player.targetY = null;
-    player.autoBattle = false; updateAutoBattleUI(); recalcPlayerStats(true);
+    player.justRespawned = true;
+    player.x = ZONES.village.spawnX; player.y = ZONES.village.spawnY;
+    player.targetX = null; player.targetY = null;
+    player.autoBattle = false; updateAutoBattleUI();
+    clearMovementKeys();
+    projectiles.length = 0;
+    recalcPlayerStats(true);
+    currentZone = ZONES.village;
     showToast('💀 你在戰鬥中力竭倒下，已傳送回晨曦村莊恢復狀態！', 'text-rose-400');
 }
 
@@ -761,7 +905,7 @@ function tryAutoCastSkills() {
 }
 
 function spawnParticles(x, y, color, count) {
-    if (particles.length > MAX_PARTICLES) return;
+    if (particles.length >= MAX_PARTICLES) return;
     for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2, spd = 40 + Math.random() * 140;
         particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, color, size: 2 + Math.random() * 3.5, life: 0.35 + Math.random() * 0.3, maxLife: 0.65 });
@@ -773,6 +917,7 @@ function spawnFloatingText(x, y, text, color = '#ffffff', size = 15) {
 
 // ================= 6. 主遊戲循環 =================
 function update(dt) {
+    player.justRespawned = false;
     currentZone = getZoneAt(player.x, player.y);
     if (player.attackTimer > 0) player.attackTimer -= dt;
     if (player.swingAnim > 0) player.swingAnim -= dt;
@@ -800,12 +945,15 @@ function update(dt) {
         }
         player.facing = Math.atan2(moveY, moveX);
     } else if (player.autoBattle) {
-        const nearest = findNearestMonster(Infinity, true); // 自動戰鬥只找已解鎖區域的怪
+        const nearest = findNearestMonster(AUTO_BATTLE_RANGE, true, true);
         if (nearest) {
             const dx = nearest.x - player.x, dy = nearest.y - player.y, dist = Math.hypot(dx, dy);
             player.facing = Math.atan2(dy, dx);
-            if (dist - nearest.radius > ATTACK_RANGE * 0.85) {
-                const nextX = player.x + (dx / dist) * player.speed * dt, nextY = player.y + (dy / dist) * player.speed * dt;
+            if (dist - nearest.radius > ATTACK_RANGE * 0.85 && dist > 0) {
+                const step = Math.min(player.speed * dt, Math.max(0, dist - ATTACK_RANGE * 0.75));
+                const zone = currentZone;
+                const nextX = Math.max(zone.xMin + player.radius, Math.min(zone.xMax - player.radius, player.x + (dx / dist) * step));
+                const nextY = Math.max(zone.yMin + player.radius, Math.min(zone.yMax - player.radius, player.y + (dy / dist) * step));
                 if (canEnter(nextX, nextY)) { player.x = nextX; player.y = nextY; }
             } else { playerBasicAttack(); tryAutoCastSkills(); }
         }
@@ -842,7 +990,15 @@ function update(dt) {
 
     spawnTimer += dt;
     if (spawnTimer >= 1.0) { spawnTimer = 0; maintainMonsters(); }
-    for (const m of monsters) m.update(dt);
+    for (const m of monsters) {
+        m.update(dt);
+        if (player.justRespawned) break;
+    }
+    if (player.justRespawned) {
+        currentZone = ZONES.village;
+        checkVillageProximity();
+        return;
+    }
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i]; p.life -= dt;
@@ -898,6 +1054,8 @@ function renderPlayer(ctx) {
         ctx.fillStyle = grad; ctx.fillRect(player.x - 28, player.y - 180, 56, 200);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(player.x, player.y + 15, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const soulAura = SOUL_COSMETICS.find(c => c.id === state.activeSoulCosmetic);
+    if (soulAura) { ctx.save(); ctx.globalAlpha = 0.72; ctx.strokeStyle = soulAura.color; ctx.lineWidth = 3; ctx.shadowColor = soulAura.color; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(player.x, player.y, player.radius + 9 + Math.sin(Date.now() / 260) * 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     if (player.swingAnim > 0) {
         ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)'; ctx.lineWidth = 6; ctx.beginPath();
         ctx.arc(player.x, player.y, 48, player.facing - 0.9, player.facing + 0.9); ctx.stroke();
@@ -915,7 +1073,7 @@ function render() {
     if (screenShake > 0) { camX += (Math.random() - 0.5) * screenShake * 2; camY += (Math.random() - 0.5) * screenShake * 2; }
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, width, height);
     ctx.translate(-camX, -camY);
-    ctx.drawImage(bgCacheCanvas, 0, 0);
+    drawVisibleWorldBackground(camX, camY);
 
     for (const obj of VILLAGE_OBJECTS) {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.75)'; ctx.beginPath(); ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2); ctx.fill();
@@ -1271,7 +1429,31 @@ function renderRebirthModal() {
             <button onclick="upgradeRebirthTalent('${t.id}', ${cost})" ${!canBuy ? 'disabled' : ''} class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white text-xs font-bold rounded-lg shadow shrink-0 ml-2"><i class="fa-solid fa-gem mr-1"></i>${cost}</button>
         </div>`;
     }).join('');
+    renderSoulCrystalSystems();
 }
+
+function renderSoulCrystalSystems() {
+    const relicHost = document.getElementById('soul-relics-list');
+    if (relicHost) relicHost.innerHTML = SOUL_RELICS.map(r => {
+        const owned = state.soulRelics.includes(r.id);
+        return `<div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 flex justify-between items-center gap-2"><div class="min-w-0"><div class="text-xs font-bold text-cyan-200">${r.icon} ${r.name} ${owned ? '<span class="text-emerald-300">(已收藏)</span>' : ''}</div><div class="text-[10px] text-slate-400">${r.desc}</div></div><button onclick="buySoulRelic('${r.id}')" ${owned || state.crystals < r.cost ? 'disabled' : ''} class="shrink-0 px-2.5 py-1.5 rounded bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-[11px] font-bold">${owned ? '已擁有' : `💎 ${r.cost}`}</button></div>`;
+    }).join('');
+    const blessHost = document.getElementById('endless-blessings-list');
+    if (blessHost) blessHost.innerHTML = ENDLESS_BLESSINGS.map(b => {
+        const lv = state.endlessBlessings[b.id] || 0, cost = getEndlessBlessingCost(lv);
+        return `<div class="bg-slate-800/80 p-2.5 rounded-lg border border-slate-700 flex justify-between items-center gap-2"><div><div class="text-xs font-bold text-amber-200">${b.icon} ${b.name} <span class="text-white">Lv.${lv.toLocaleString()}</span></div><div class="text-[10px] text-slate-400">${b.desc}</div></div><button onclick="buyEndlessBlessing('${b.id}')" ${state.crystals < cost ? 'disabled' : ''} class="shrink-0 px-2.5 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-30 text-white text-[11px] font-bold">💎 ${cost.toLocaleString()}</button></div>`;
+    }).join('');
+    const cosmeticHost = document.getElementById('soul-cosmetics-list');
+    if (cosmeticHost) cosmeticHost.innerHTML = SOUL_COSMETICS.map(c => {
+        const owned = state.soulCosmetics.includes(c.id), active = state.activeSoulCosmetic === c.id;
+        return `<div class="bg-slate-800/80 p-2 rounded-lg border ${active ? 'border-pink-400' : 'border-slate-700'}"><div class="text-xs font-bold text-pink-200">${c.icon} ${c.name}</div><button onclick="${owned ? `equipSoulCosmetic('${c.id}')` : `buySoulCosmetic('${c.id}')`}" ${!owned && state.crystals < c.cost ? 'disabled' : ''} class="mt-1 w-full px-2 py-1 rounded bg-pink-700 hover:bg-pink-600 disabled:opacity-30 text-white text-[10px] font-bold">${active ? '使用中' : owned ? '裝備外觀' : `💎 ${c.cost}`}</button></div>`;
+    }).join('');
+}
+function getEndlessBlessingCost(level) { return Math.min(1000000000, Math.floor(12 + Math.pow(level + 1, 1.55) * 4)); }
+function buySoulRelic(id) { const r = SOUL_RELICS.find(x => x.id === id); if (!r || state.soulRelics.includes(id) || state.crystals < r.cost) return; state.crystals -= r.cost; state.soulRelics.push(id); recalcPlayerStats(false); renderRebirthModal(); saveGame(false); showToast(`🏺 已收藏遠古遺物【${r.name}】！`, 'text-cyan-300'); }
+function buyEndlessBlessing(id) { const b = ENDLESS_BLESSINGS.find(x => x.id === id); if (!b) return; const lv = state.endlessBlessings[id] || 0, cost = getEndlessBlessingCost(lv); if (state.crystals < cost || lv >= 1000000000000) return; state.crystals -= cost; state.endlessBlessings[id] = lv + 1; recalcPlayerStats(false); renderRebirthModal(); saveGame(false); showToast(`♾️ ${b.name}提升至 Lv.${lv + 1}！`, 'text-amber-300'); }
+function buySoulCosmetic(id) { const c = SOUL_COSMETICS.find(x => x.id === id); if (!c || state.soulCosmetics.includes(id) || state.crystals < c.cost) return; state.crystals -= c.cost; state.soulCosmetics.push(id); state.activeSoulCosmetic = id; renderRebirthModal(); saveGame(false); showToast(`✨ 解鎖外觀【${c.name}】！`, 'text-pink-300'); }
+function equipSoulCosmetic(id) { if (!state.soulCosmetics.includes(id)) return; state.activeSoulCosmetic = state.activeSoulCosmetic === id ? null : id; renderRebirthModal(); saveGame(false); }
 
 function performRebirth() {
     if (state.lv < 10) return;
@@ -1332,7 +1514,7 @@ function buyMysteryBox() {
 
 function hardResetGame() {
     if (!confirm('確定要清除所有存檔並重新開始嗎？此操作無法復原！')) return;
-    localStorage.removeItem(SAVE_KEY); state = defaultSaveState();
+    localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_BACKUP_KEY); state = defaultSaveState();
     player.x = 600; player.y = 600; recalcPlayerStats(true); closeAllModals(); showToast('已重置存檔，開始全新冒險！', 'text-amber-300');
 }
 
@@ -1355,7 +1537,7 @@ function updateHUD() {
     if (state.skillPoints > 0) { bSkill.textContent = state.skillPoints; bSkill.classList.remove('hidden'); } else bSkill.classList.add('hidden');
     SKILL_DB.filter(s => s.type === 'active').forEach(s => {
         const el = document.getElementById(`cd-${s.id}`);
-        if (el) el.style.height = `${(player.skillCooldowns[s.id] / (s.cd * Math.max(0.35, 1 - state.rebirthTalents.rb_haste * 0.01))) * 100}%`;
+        if (el) el.style.height = `${(player.skillCooldowns[s.id] / (s.cd * Math.max(0.5, 1 - state.rebirthTalents.rb_haste * 0.005))) * 100}%`;
     });
 }
 
@@ -1379,14 +1561,18 @@ function resizeCanvas() {
 }
 window.addEventListener('resize', resizeCanvas);
 
-let lastTime = 0;
+let lastTime = 0, hudAccumulator = 0;
 function gameLoop(now) {
     if (!lastTime) lastTime = now;
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if (dt > 0) update(dt);
     render();
-    updateHUD();
+    hudAccumulator += dt;
+    if (hudAccumulator >= HUD_UPDATE_INTERVAL) {
+        updateHUD();
+        hudAccumulator = 0;
+    }
     requestAnimationFrame(gameLoop);
 }
 
@@ -1394,7 +1580,7 @@ window.onload = function () {
     resizeCanvas(); loadGame(); initSkillHotbar(); maintainMonsters(); updateHUD();
     setInterval(() => saveGame(false), 30000);
     lastTime = performance.now(); requestAnimationFrame(gameLoop);
-    showToast('歡迎來到《幻境傳說 v3.0》！已加入區域等級限制。', 'text-amber-300');
+    showToast('歡迎來到《幻境傳說 v3.1 穩定版》！冒險開始！', 'text-amber-300');
 };
 </script>
 </body>
