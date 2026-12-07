@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>幻境傳說：轉生紀元 v3.1 - 2D 奇幻 RPG</title>
+    <title>幻境傳說：轉生紀元 v3.0 - 2D 奇幻 RPG</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -15,12 +15,12 @@
         ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 4px; }
         ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #64748b; }
-
+        
         .rarity-common { border-color: #94a3b8; color: #e2e8f0; }
         .rarity-rare { border-color: #38bdf8; color: #7dd3fc; box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.2); }
         .rarity-epic { border-color: #c084fc; color: #d8b4fe; box-shadow: inset 0 0 10px rgba(192, 132, 252, 0.3); }
         .rarity-legendary { border-color: #fbbf24; color: #fde047; box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.4); }
-
+        
         .glass-panel { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.25); }
         .cd-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0, 0, 0, 0.78); transition: height 0.08s linear; }
     </style>
@@ -36,7 +36,7 @@
                 <div class="flex items-center gap-1.5">
                     <span class="bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded text-xs font-bold" id="ui-rebirth">0轉</span>
                     <span class="font-bold text-sm sm:text-base text-white">Lv.<span id="ui-lv">1</span> 冒險者</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold">v3.1 優化版</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold">v3.0 終局版</span>
                 </div>
                 <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700" id="ui-zone-name">晨曦安全村莊</span>
             </div>
@@ -264,19 +264,6 @@ const WORLD_W = 4800, WORLD_H = 3600, ZONE_SIZE = 1200;
 const ATTACK_RANGE = 82, MAGNET_RANGE = 260, MAX_PARTICLES = 400, MAX_PETS = 12;
 const SAVE_KEY = 'fantasy_rpg_save_v3', SAVE_VERSION = 3;
 
-// ===== v3.1 平衡調整開關（集中調整，方便日後微調）=====
-const TUNE = {
-    expGlobalMult: 1.12,      // 全局經驗加成（加速前期升級）
-    goldGlobalMult: 1.05,     // 全局金幣加成
-    dropBaseMult: 1.15,        // 基礎掉寶機率倍率
-    villageRegenPct: 0.20,     // 村莊內每秒生命回復比例
-    lockedZoneToastCd: 3.0    // 闖入未解鎖區域提示冷卻（秒）
-};
-
-let modalOpen = false;       // 彈窗開啟時暫停攻擊/施法
-let lockedZoneToastTimer = 0;
-let bagFullToastTimer = 0;
-
 // 十二大區域定義 (加入 minLv 等級限制)
 const ZONES = {
     village: { id: 'village', name: '晨曦安全村莊', lvRange: '安全區', minLv: 1, xMin: 0, xMax: 1200, yMin: 0, yMax: 1200, bg: '#1e3a2f', grid: '#26493b', spawnX: 600, spawnY: 600, monsterTypes: [] },
@@ -428,7 +415,7 @@ function deepMergeSave(parsed) {
     const cleanSkills = {}; for (const k of Object.keys(def.skills)) cleanSkills[k] = Math.max(0, sanitizeNumber(parsed.skills?.[k], def.skills[k]));
     const cleanTalents = {}; for (const k of Object.keys(def.rebirthTalents)) cleanTalents[k] = Math.max(0, sanitizeNumber(parsed.rebirthTalents?.[k], def.rebirthTalents[k]));
     const validPets = (Array.isArray(parsed.pets) ? parsed.pets : []).filter(p => p && p.uid && PET_TYPES.some(t => t.id === p.typeId)).map(p => ({ uid: String(p.uid), typeId: p.typeId, lv: Math.max(1, sanitizeNumber(p.lv, 1)), exp: Math.max(0, sanitizeNumber(p.exp, 0)) }));
-
+    
     return {
         version: SAVE_VERSION, lastSaveTime: sanitizeNumber(parsed.lastSaveTime, Date.now()),
         lv: Math.max(1, sanitizeNumber(parsed.lv, def.lv)), exp: Math.max(0, sanitizeNumber(parsed.exp, def.exp)),
@@ -442,10 +429,7 @@ function deepMergeSave(parsed) {
         },
         bag: (Array.isArray(parsed.bag) ? parsed.bag : []).filter(it => it && it.slot && RARITIES[it.rarity]),
         pets: validPets.length > 0 ? validPets : def.pets,
-        activePetUid: (() => {
-            const pool = validPets.length > 0 ? validPets : def.pets;
-            return pool.some(p => p.uid === parsed.activePetUid) ? parsed.activePetUid : pool[0].uid;
-        })()
+        activePetUid: parsed.activePetUid || (validPets[0]?.uid ?? def.activePetUid)
     };
 }
 
@@ -626,7 +610,6 @@ function findNearestMonster(maxRange = Infinity, onlyUnlocked = false) {
 }
 
 function playerBasicAttack() {
-    if (modalOpen) return;
     if (player.attackTimer > 0) return;
     player.attackTimer = player.attackCooldown; player.swingAnim = 0.22; sfx.playSlash();
     const target = findNearestMonster(ATTACK_RANGE);
@@ -641,7 +624,6 @@ function playerBasicAttack() {
 }
 
 function castSkill(skillId) {
-    if (modalOpen) return;
     const skill = SKILL_DB.find(s => s.id === skillId);
     const lv = state.skills[skillId] || 0;
     if (!skill || skill.type !== 'active' || lv <= 0) return;
@@ -690,7 +672,7 @@ function dealDamageToMonster(m, rawDmg, isCrit, color = '#ffffff', fontSize = 16
 
 function onMonsterKilled(m) {
     m.dead = true;
-    const expMult = TUNE.expGlobalMult * (1 + (state.rebirthTalents.rb_exp || 0) * 0.20), goldMult = TUNE.goldGlobalMult * (1 + (state.rebirthTalents.rb_gold || 0) * 0.20);
+    const expMult = 1 + (state.rebirthTalents.rb_exp || 0) * 0.20, goldMult = 1 + (state.rebirthTalents.rb_gold || 0) * 0.20;
     const expGain = Math.floor(m.exp * expMult), goldGain = Math.floor(m.gold * goldMult);
     gainExp(expGain); state.gold += goldGain;
     spawnParticles(m.x, m.y, m.color, m.boss ? 35 : 14); spawnFloatingText(m.x, m.y - 10, `+${goldGain}G  +${expGain}EXP`, '#fbbf24', 13);
@@ -703,7 +685,7 @@ function onMonsterKilled(m) {
             recalcPlayerStats(false); showToast(`🐾 寵物升級至 Lv.${activePet.lv}！`, 'text-pink-300');
         }
     }
-    const dropChance = m.boss ? 1.0 : Math.min(0.85, (0.24 * TUNE.dropBaseMult) + (state.rebirthTalents.rb_gold || 0) * 0.015);
+    const dropChance = m.boss ? 1.0 : Math.min(0.65, 0.24 + (state.rebirthTalents.rb_gold || 0) * 0.015);
     if (Math.random() < dropChance) {
         const eq = generateRandomEquipment(m.lv, m.boss);
         groundItems.push({ uid: 'drop_' + Math.random().toString(36).slice(2, 10), x: m.x + (Math.random() - 0.5) * 30, y: m.y + (Math.random() - 0.5) * 30, item: eq, life: 60 });
@@ -718,7 +700,7 @@ function generateRandomEquipment(lv, isBoss = false) {
     const baseName = tpl.names[Math.floor(Math.random() * tpl.names.length)];
     const prefix = EQUIP_PREFIXES[Math.min(EQUIP_PREFIXES.length - 1, Math.floor(lv / 10))];
     const scale = (1 + lv * 0.28) * rInfo.mult;
-    return { id: 'eq_' + Math.random().toString(36).slice(2, 10), name: `${prefix}${baseName}`, slot: tpl.slot, rarity: rarity, lv: Math.max(1, Math.floor(lv)),
+    return { id: 'eq_' + Math.random().toString(36).slice(2, 10), name: `${prefix}${baseName}`, slot: tpl.slot, rarity: rarity,
         atk: tpl.baseAtk ? Math.max(1, Math.floor(tpl.baseAtk * scale)) : 0, hp: tpl.baseHp ? Math.max(5, Math.floor(tpl.baseHp * scale)) : 0,
         crit: tpl.baseCrit ? Number(Math.min(0.35, tpl.baseCrit * rInfo.mult).toFixed(2)) : 0, plus: 0 };
 }
@@ -796,14 +778,12 @@ function update(dt) {
     if (player.swingAnim > 0) player.swingAnim -= dt;
     if (player.levelUpBeamTimer > 0) player.levelUpBeamTimer -= dt;
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
-    if (lockedZoneToastTimer > 0) lockedZoneToastTimer -= dt;
-    if (bagFullToastTimer > 0) bagFullToastTimer -= dt;
     if (player.windStepTimer > 0) { player.windStepTimer -= dt; if (player.windStepTimer <= 0) recalcPlayerStats(false); }
     for (const k of Object.keys(player.skillCooldowns)) if (player.skillCooldowns[k] > 0) player.skillCooldowns[k] = Math.max(0, player.skillCooldowns[k] - dt);
-
+    
     const mpRegen = (3 + state.stats.int * 0.6) * (1 + (state.skills.passive_wisdom || 0) * 0.08);
     player.mp = Math.min(player.maxMp, player.mp + mpRegen * dt);
-    if (currentZone.id === 'village') player.hp = Math.min(player.maxHp, player.hp + player.maxHp * TUNE.villageRegenPct * dt);
+    if (currentZone.id === 'village') player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.15 * dt);
 
     let moveX = 0, moveY = 0;
     if (keys['w'] || keys['arrowup']) moveY -= 1; if (keys['s'] || keys['arrowdown']) moveY += 1;
@@ -817,14 +797,9 @@ function update(dt) {
         else { // 碰到空氣牆滑行
             if (canEnter(nextX, player.y)) player.x = nextX;
             if (canEnter(player.x, nextY)) player.y = nextY;
-            const blockedZone = getZoneAt(nextX, nextY);
-            if (state.lv < (blockedZone.minLv || 1) && lockedZoneToastTimer <= 0) {
-                lockedZoneToastTimer = TUNE.lockedZoneToastCd;
-                showToast(`🔒 ${blockedZone.name} 需要 Lv.${blockedZone.minLv} 才能進入`, 'text-rose-400');
-            }
         }
         player.facing = Math.atan2(moveY, moveX);
-    } else if (player.autoBattle && !modalOpen) {
+    } else if (player.autoBattle) {
         const nearest = findNearestMonster(Infinity, true); // 自動戰鬥只找已解鎖區域的怪
         if (nearest) {
             const dx = nearest.x - player.x, dy = nearest.y - player.y, dist = Math.hypot(dx, dy);
@@ -843,7 +818,7 @@ function update(dt) {
         } else { player.targetX = null; player.targetY = null; }
     }
 
-    if (!modalOpen && !player.autoBattle && findNearestMonster(ATTACK_RANGE)) { playerBasicAttack(); tryAutoCastSkills(); }
+    if (!player.autoBattle && findNearestMonster(ATTACK_RANGE)) { playerBasicAttack(); tryAutoCastSkills(); }
     player.x = Math.max(24, Math.min(WORLD_W - 24, player.x)); player.y = Math.max(24, Math.min(WORLD_H - 24, player.y));
 
     const activePet = state.pets.find(p => p.uid === state.activePetUid);
@@ -867,7 +842,7 @@ function update(dt) {
 
     spawnTimer += dt;
     if (spawnTimer >= 1.0) { spawnTimer = 0; maintainMonsters(); }
-    if (!modalOpen) { for (const m of monsters) m.update(dt); }
+    for (const m of monsters) m.update(dt);
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i]; p.life -= dt;
@@ -891,9 +866,6 @@ function update(dt) {
         if (player.autoLoot && activePet && dist < MAGNET_RANGE && dist > 10) { g.x += (dx / dist) * 320 * dt; g.y += (dy / dist) * 320 * dt; }
         if (dist <= player.radius + 20 && state.bag.length < 30) {
             state.bag.push(g.item); sfx.playLoot(); showToast(`獲得裝備：【${g.item.name}】`, 'text-amber-300'); groundItems.splice(i, 1); continue;
-        }
-        if (dist <= player.radius + 20 && state.bag.length >= 30 && bagFullToastTimer <= 0) {
-            bagFullToastTimer = 3.0; showToast('🎒 背包已滿，無法拾取新裝備！', 'text-rose-400');
         }
         if (g.life <= 0) groundItems.splice(i, 1);
     }
@@ -984,10 +956,6 @@ function renderMinimap() {
     for (const z of Object.values(ZONES)) {
         miniCtx.fillStyle = z.bg;
         miniCtx.fillRect((z.xMin / WORLD_W) * mw, (z.yMin / WORLD_H) * mh, ((z.xMax - z.xMin) / WORLD_W) * mw, ((z.yMax - z.yMin) / WORLD_H) * mh);
-        if (state.lv < (z.minLv || 1)) {
-            miniCtx.fillStyle = 'rgba(127, 29, 29, 0.45)';
-            miniCtx.fillRect((z.xMin / WORLD_W) * mw, (z.yMin / WORLD_H) * mh, ((z.xMax - z.xMin) / WORLD_W) * mw, ((z.yMax - z.yMin) / WORLD_H) * mh);
-        }
     }
     for (const m of monsters) {
         if (m.dead) continue;
@@ -1042,7 +1010,7 @@ function toggleAutoLoot() {
 }
 
 function openModal(modalId) {
-    closeAllModals(); modalOpen = true; document.getElementById('modal-backdrop').classList.remove('hidden');
+    closeAllModals(); document.getElementById('modal-backdrop').classList.remove('hidden');
     const m = document.getElementById(modalId); if (m) m.classList.remove('hidden');
     if (modalId === 'modal-stats') renderStatsModal();
     else if (modalId === 'modal-bag') renderBagModal();
@@ -1053,7 +1021,6 @@ function openModal(modalId) {
 }
 
 function closeAllModals() {
-    modalOpen = false;
     document.getElementById('modal-backdrop').classList.add('hidden');
     ['modal-offline', 'modal-stats', 'modal-bag', 'modal-skills', 'modal-pets', 'modal-rebirth', 'modal-shop'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
 }
@@ -1245,7 +1212,7 @@ function renderSkillsModal() {
 function upgradeSkill(skillId) {
     const maxLv = getMaxSkillLv(), curLv = state.skills[skillId] || 0;
     if (state.skillPoints <= 0 || curLv >= maxLv) return;
-    state.skillPoints--; state.skills[skillId] = curLv + 1; sfx.playLoot(); recalcPlayerStats(false); renderSkillsModal(); refreshHotbarLocked();
+    state.skillPoints--; state.skills[skillId] = curLv + 1; sfx.playLoot(); recalcPlayerStats(false); renderSkillsModal();
 }
 
 function convertSkillPoints() {
@@ -1357,7 +1324,7 @@ function buyMysteryBox() {
     const baseName = tpl.names[Math.floor(Math.random() * tpl.names.length)];
     const prefix = EQUIP_PREFIXES[Math.min(EQUIP_PREFIXES.length - 1, Math.floor(state.lv / 10))];
     const scale = (1 + state.lv * 0.28) * rInfo.mult;
-    const eq = { id: 'eq_' + Math.random().toString(36).slice(2, 10), name: `${prefix}${baseName}`, slot: tpl.slot, rarity: rarity, lv: state.lv,
+    const eq = { id: 'eq_' + Math.random().toString(36).slice(2, 10), name: `${prefix}${baseName}`, slot: tpl.slot, rarity: rarity,
         atk: tpl.baseAtk ? Math.max(1, Math.floor(tpl.baseAtk * scale)) : 0, hp: tpl.baseHp ? Math.max(5, Math.floor(tpl.baseHp * scale)) : 0,
         crit: tpl.baseCrit ? Number(Math.min(0.35, tpl.baseCrit * rInfo.mult).toFixed(2)) : 0, plus: 0 };
     state.bag.push(eq); sfx.playLoot(); showToast(`🎁 開出【${rInfo.name}】${eq.name}！`, rInfo.class.split(' ')[1]);
@@ -1366,14 +1333,7 @@ function buyMysteryBox() {
 function hardResetGame() {
     if (!confirm('確定要清除所有存檔並重新開始嗎？此操作無法復原！')) return;
     localStorage.removeItem(SAVE_KEY); state = defaultSaveState();
-    monsters = []; projectiles = []; groundItems = []; particles = []; floatingTexts = [];
-    player.autoBattle = false; player.autoSkill = true; player.autoLoot = true;
-    player.targetX = null; player.targetY = null; player.windStepTimer = 0; player.attackTimer = 0;
-    Object.keys(player.skillCooldowns).forEach(k => player.skillCooldowns[k] = 0);
-    petEntity.x = 565; petEntity.y = 620; petEntity.attackTimer = 0; petEntity.healTimer = 0;
-    player.x = ZONES.village.spawnX; player.y = ZONES.village.spawnY;
-    recalcPlayerStats(true); updateAutoBattleUI(); closeAllModals(); maintainMonsters();
-    showToast('已重置存檔，開始全新冒險！', 'text-amber-300');
+    player.x = 600; player.y = 600; recalcPlayerStats(true); closeAllModals(); showToast('已重置存檔，開始全新冒險！', 'text-amber-300');
 }
 
 function updateHUD() {
@@ -1403,21 +1363,10 @@ function initSkillHotbar() {
     const hb = document.getElementById('skill-hotbar'); hb.innerHTML = '';
     SKILL_DB.filter(s => s.type === 'active').forEach(s => {
         const btn = document.createElement('button');
-        btn.dataset.skillId = s.id;
         btn.className = 'w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 flex flex-col items-center justify-center relative overflow-hidden active:scale-95 transition';
         btn.onclick = () => castSkill(s.id);
         btn.innerHTML = `<i class="fa-solid ${s.icon} text-lg" style="color: ${s.color}"></i><span class="text-[10px] text-slate-400 font-bold mt-0.5">${s.key}</span><div id="cd-${s.id}" class="cd-overlay" style="height: 0%"></div>`;
         hb.appendChild(btn);
-    });
-    refreshHotbarLocked();
-}
-
-// 未學習的技能在快捷列上顯示為灰色鎖定狀態
-function refreshHotbarLocked() {
-    document.querySelectorAll('#skill-hotbar button[data-skill-id]').forEach(btn => {
-        const learned = (state.skills[btn.dataset.skillId] || 0) > 0;
-        btn.style.opacity = learned ? '1' : '0.4';
-        btn.style.filter = learned ? 'none' : 'grayscale(0.8)';
     });
 }
 
@@ -1445,9 +1394,8 @@ window.onload = function () {
     resizeCanvas(); loadGame(); initSkillHotbar(); maintainMonsters(); updateHUD();
     setInterval(() => saveGame(false), 30000);
     lastTime = performance.now(); requestAnimationFrame(gameLoop);
-    showToast('歡迎來到《幻境傳說 v3.1》！區域等級限制與平衡優化已就緒。', 'text-amber-300');
+    showToast('歡迎來到《幻境傳說 v3.0》！已加入區域等級限制。', 'text-amber-300');
 };
 </script>
 </body>
 </html>
-<!-- （注：内容由AI生成） -->
