@@ -1,13 +1,49 @@
-* { box-sizing: border-box; user-select: none; font-family: 'Noto Sans TC', sans-serif; }
-body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #0f172a; color: #f8fafc; }
-canvas { display: block; cursor: crosshair; }
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+/* 重置與基礎設定 */
+* { 
+    box-sizing: border-box; 
+    user-select: none; 
+    -webkit-user-select: none; 
+    font-family: 'Noto Sans TC', sans-serif; 
+}
+body, html { 
+    margin: 0; 
+    padding: 0; 
+    width: 100%; 
+    height: 100%; 
+    overflow: hidden; 
+    background-color: #0f172a; 
+    color: #f8fafc; 
+}
+canvas { 
+    display: block; 
+    cursor: crosshair; 
+}
 
+/* 自訂捲軸 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+/* 稀有度邊框與發光效果 */
 .rarity-common { border-color: #94a3b8; color: #e2e8f0; }
 .rarity-rare { border-color: #38bdf8; color: #7dd3fc; box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.2); }
 .rarity-epic { border-color: #c084fc; color: #d8b4fe; box-shadow: inset 0 0 10px rgba(192, 132, 252, 0.3); }
 .rarity-legendary { border-color: #fbbf24; color: #fde047; box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.4); }
 
-.glass-panel { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.25); }
-.cd-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(0, 0, 0, 0.78); transition: height 0.08s linear; }
+/* 玻璃擬態面板 */
+.glass-panel { 
+    background: rgba(15, 23, 42, 0.88); 
+    backdrop-filter: blur(10px); 
+    border: 1px solid rgba(148, 163, 184, 0.25); 
+}
+
+/* 技能冷卻遮罩 */
+.cd-overlay { 
+    position: absolute; 
+    bottom: 0; 
+    left: 0; 
+    right: 0; 
+    background: rgba(0, 0, 0, 0.78); 
+    transition: height 0.08s linear; 
+}
