@@ -12,7 +12,6 @@ function openModal(modalId) {
     const m = document.getElementById(modalId); 
     if (m) m.classList.remove('hidden');
     
-    // 根據打開的視窗，渲染對應內容
     if (modalId === 'modal-stats') renderStatsModal();
     else if (modalId === 'modal-bag') renderBagModal();
     else if (modalId === 'modal-skills') renderSkillsModal();
@@ -89,10 +88,8 @@ function addStat(key, amount) {
     if (state.statPoints <= 0) return;
     const pts = amount === 'all' ? state.statPoints : Math.min(state.statPoints, amount);
     if (pts <= 0) return;
-    state.stats[key] += pts; 
-    state.statPoints -= pts;
-    recalcPlayerStats(false); 
-    renderStatsModal();
+    state.stats[key] += pts; state.statPoints -= pts;
+    recalcPlayerStats(false); renderStatsModal();
 }
 
 function resetStats() {
@@ -102,12 +99,10 @@ function resetStats() {
     const totalAllocated = (state.stats.str - baseFloor) + (state.stats.agi - baseFloor) + (state.stats.vit - baseFloor) + (state.stats.int - baseFloor);
     state.stats = { str: baseFloor, agi: baseFloor, vit: baseFloor, int: baseFloor };
     state.statPoints += Math.max(0, totalAllocated);
-    recalcPlayerStats(false); 
-    renderStatsModal(); 
-    showToast('屬性點數已重置！', 'text-emerald-300');
+    recalcPlayerStats(false); renderStatsModal(); showToast('屬性點數已重置！', 'text-emerald-300');
 }
 
-// ================= 裝備面板 (包含詞綴與套裝) =================
+// ================= 裝備面板 =================
 function calcEquipScore(it) { if (!it) return 0; return (it.atk || 0) * 3 + (it.hp || 0) * 0.4 + (it.crit || 0) * 400; }
 
 function renderBagModal() {
@@ -127,8 +122,8 @@ function renderBagModal() {
                     ${item.atk ? `<div>攻擊 +${item.atk}</div>` : ''}
                     ${item.hp ? `<div>生命 +${item.hp}</div>` : ''}
                     ${item.crit ? `<div>暴擊 +${Math.round(item.crit * 100)}%</div>` : ''}
-                    ${item.affix ? `<div class="text-emerald-400 font-bold">【詞綴】${EQUIP_AFFIXES.find(a=>a.id===item.affix).desc}</div>` : ''}
-                    ${item.setId ? `<div class="text-orange-400 font-bold">【套裝】${SET_DEFINITIONS[item.setId].name}</div>` : ''}
+                    ${item.affix ? `<div class="text-emerald-400 font-bold">【詞綴】${EQUIP_AFFIXES.find(a=>a.id===item.affix)?.desc || item.affix}</div>` : ''}
+                    ${item.setId ? `<div class="text-orange-400 font-bold">【套裝】${SET_DEFINITIONS[item.setId]?.name || item.setId}</div>` : ''}
                 </div>
             </div>
             <button onclick="forgeEquip('${slot}')" class="mt-2 w-full py-1 bg-purple-900/60 hover:bg-purple-800 text-purple-200 text-xs font-bold rounded border border-purple-700/50 transition">
@@ -140,7 +135,6 @@ function renderBagModal() {
     document.getElementById('bag-count').textContent = state.bag.length;
     const grid = document.getElementById('bag-grid');
     if (state.bag.length === 0) { grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-500 text-sm">背包空空如也，快去野外擊殺怪物獲取裝備吧！</div>`; return; }
-    
     grid.innerHTML = state.bag.map((item, idx) => {
         const r = RARITIES[item.rarity], curEq = state.equipped[item.slot];
         const isBetter = calcEquipScore(item) > calcEquipScore(curEq), plusLv = item.plus || 0;
@@ -155,8 +149,8 @@ function renderBagModal() {
                     ${item.atk ? `<div>攻擊 +${item.atk}</div>` : ''}
                     ${item.hp ? `<div>生命 +${item.hp}</div>` : ''}
                     ${item.crit ? `<div>暴擊 +${Math.round(item.crit * 100)}%</div>` : ''}
-                    ${item.affix ? `<div class="text-emerald-400 font-bold">【詞綴】${EQUIP_AFFIXES.find(a=>a.id===item.affix).desc}</div>` : ''}
-                    ${item.setId ? `<div class="text-orange-400 font-bold">【套裝】${SET_DEFINITIONS[item.setId].name}</div>` : ''}
+                    ${item.affix ? `<div class="text-emerald-400 font-bold">【詞綴】${EQUIP_AFFIXES.find(a=>a.id===item.affix)?.desc || item.affix}</div>` : ''}
+                    ${item.setId ? `<div class="text-orange-400 font-bold">【套裝】${SET_DEFINITIONS[item.setId]?.name || item.setId}</div>` : ''}
                 </div>
             </div>
             <div class="flex gap-1.5 mt-2 pt-1.5 border-t border-slate-700/60">
@@ -177,7 +171,7 @@ function forgeEquip(slot) {
     if (item.hp > 0) item.hp += Math.max(5, Math.floor(item.hp * 0.1));
     if (item.crit > 0) item.crit = Number((item.crit + 0.002).toFixed(3));
     
-    dailyState.forges++; // 任務統計
+    if (typeof dailyState !== 'undefined') dailyState.forges++;
     
     sfx.playSlash(); 
     recalcPlayerStats(false); 
@@ -187,23 +181,14 @@ function forgeEquip(slot) {
 
 function equipItem(idx) {
     const item = state.bag[idx]; if (!item) return;
-    const old = state.equipped[item.slot]; 
-    state.equipped[item.slot] = item; 
-    state.bag.splice(idx, 1); 
-    if (old) state.bag.push(old);
-    sfx.playLoot(); 
-    recalcPlayerStats(false); 
-    renderBagModal(); 
-    showToast(`已裝備【${item.name}】`, 'text-sky-300');
+    const old = state.equipped[item.slot]; state.equipped[item.slot] = item; state.bag.splice(idx, 1); if (old) state.bag.push(old);
+    sfx.playLoot(); recalcPlayerStats(false); renderBagModal(); showToast(`已裝備【${item.name}】`, 'text-sky-300');
 }
 
 function sellItem(idx) {
     const item = state.bag[idx]; if (!item) return;
     const price = Math.floor((item.atk + item.hp * 0.5) * (1 + (item.plus || 0) * 0.2) + 10);
-    state.gold += price; 
-    state.bag.splice(idx, 1); 
-    sfx.playLoot(); 
-    renderBagModal();
+    state.gold += price; state.bag.splice(idx, 1); sfx.playLoot(); renderBagModal();
     showToast(`已出售，獲得 ${price} 金幣`, 'text-amber-300');
 }
 
@@ -281,8 +266,7 @@ function upgradeSkillMax(skillId) {
     const maxLv = getMaxSkillLv(), curLv = state.skills[skillId] || 0;
     if (state.skillPoints <= 0 || curLv >= maxLv) return;
     const upAmount = Math.min(state.skillPoints, maxLv - curLv);
-    state.skillPoints -= upAmount;
-    state.skills[skillId] = curLv + upAmount;
+    state.skillPoints -= upAmount; state.skills[skillId] = curLv + upAmount;
     sfx.playLoot(); recalcPlayerStats(false); renderSkillsModal(); initSkillHotbar();
 }
 
@@ -301,13 +285,13 @@ function renderPetsModal() {
         const pInfo = PET_TYPES.find(t => t.id === pet.typeId), isActive = pet.uid === state.activePetUid;
         return `<div class="bg-slate-800/80 p-3 rounded-xl border ${isActive ? 'border-pink-500' : 'border-slate-700'} flex justify-between items-center">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-xl">${pInfo.icon}</div>
+                <div class="w-10 h-10 rounded-lg bg-slate-900 flex items-center justify-center text-xl">${pInfo?.icon || '❓'}</div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm text-white">${pInfo.name}</span>
+                        <span class="font-bold text-sm text-white">${pInfo?.name || '未知寵物'}</span>
                         <span class="text-xs text-pink-300 bg-pink-950/50 px-1.5 py-0.5 rounded">Lv.${pet.lv}</span>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${pInfo.desc}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${pInfo?.desc || ''}</p>
                 </div>
             </div>
             <div class="flex flex-col gap-1 shrink-0">
@@ -350,7 +334,7 @@ function renderRebirthModal() {
         </div>`;
     }).join('');
 
-    // 2. 遠古遺物 (加上 || [] 防呆)
+    // 2. 遠古遺物
     const relicList = document.getElementById('soul-relics-list');
     if(relicList) relicList.innerHTML = SOUL_RELICS.map(r => {
         const owned = (state.soulRelics || []).includes(r.id);
@@ -363,14 +347,14 @@ function renderRebirthModal() {
     // 3. 無盡祝福
     const endlessList = document.getElementById('endless-blessings-list');
     if(endlessList) endlessList.innerHTML = ENDLESS_BLESSINGS.map(b => {
-        const lv = state.endlessBlessings[b.id] || 0, cost = 10 + lv * 3;
+        const lv = (state.endlessBlessings || {})[b.id] || 0, cost = 10 + lv * 3;
         return `<div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs text-amber-300">${b.icon} ${b.name} <span class="text-white">Lv.${lv}</span></div><div class="text-[10px] text-slate-400 mt-0.5">${b.desc}</div></div>
             <button onclick="upgradeEndlessBlessing('${b.id}')" ${state.crystals < cost ? 'disabled' : ''} class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-30 text-white text-xs font-bold rounded shrink-0 ml-2">${cost} 💎</button>
         </div>`;
     }).join('');
 
-    // 4. 靈魂外觀 (加上 || [] 防呆)
+    // 4. 靈魂外觀
     const cosmeticList = document.getElementById('soul-cosmetics-list');
     if(cosmeticList) cosmeticList.innerHTML = SOUL_COSMETICS.map(c => {
         const owned = (state.soulCosmetics || []).includes(c.id), active = state.activeSoulCosmetic === c.id;
@@ -383,49 +367,6 @@ function renderRebirthModal() {
             </button>
         </div>`;
     }).join('');
-}
-
-// 確保購買時，如果陣列不存在則初始化
-function buySoulRelic(id) {
-    const r = SOUL_RELICS.find(x => x.id === id);
-    if (!r) return;
-    if (!state.soulRelics) state.soulRelics = []; // 防呆
-    if (state.soulRelics.includes(id) || state.crystals < r.cost) return;
-    
-    state.crystals -= r.cost; state.soulRelics.push(id);
-    sfx.playRebirth(); recalcPlayerStats(false); renderRebirthModal(); showToast(`獲得遠古遺物：${r.name}`, 'text-cyan-300');
-}
-
-// 確保購買/裝備外觀時，重新計算屬性
-function buyOrEquipCosmetic(id) {
-    const c = SOUL_COSMETICS.find(x => x.id === id);
-    if (!c) return;
-    if (!state.soulCosmetics) state.soulCosmetics = []; // 防呆
-
-    if (!state.soulCosmetics.includes(id)) {
-        if (state.crystals < c.cost) return showToast('靈魂水晶不足！', 'text-rose-400');
-        state.crystals -= c.cost; state.soulCosmetics.push(id);
-        showToast(`解鎖外觀：${c.name}`, 'text-pink-300');
-    }
-    state.activeSoulCosmetic = id;
-    sfx.playLoot(); 
-    recalcPlayerStats(false); // 立即套用屬性
-    renderRebirthModal();
-}
-
-// 確保購買/裝備外觀時，重新計算屬性
-function buyOrEquipCosmetic(id) {
-    const c = SOUL_COSMETICS.find(x => x.id === id);
-    if (!c) return;
-    if (!state.soulCosmetics.includes(id)) {
-        if (state.crystals < c.cost) return showToast('靈魂水晶不足！', 'text-rose-400');
-        state.crystals -= c.cost; state.soulCosmetics.push(id);
-        showToast(`解鎖外觀：${c.name}`, 'text-pink-300');
-    }
-    state.activeSoulCosmetic = id;
-    sfx.playLoot(); 
-    recalcPlayerStats(false); // 立即套用屬性
-    renderRebirthModal();
 }
 
 function upgradeRebirthTalent(id, cost) {
@@ -446,12 +387,15 @@ function upgradeRebirthTalentMax(id) {
 
 function buySoulRelic(id) {
     const r = SOUL_RELICS.find(x => x.id === id);
-    if (!r || state.soulRelics.includes(id) || state.crystals < r.cost) return;
+    if (!r) return;
+    if (!state.soulRelics) state.soulRelics = [];
+    if (state.soulRelics.includes(id) || state.crystals < r.cost) return;
     state.crystals -= r.cost; state.soulRelics.push(id);
     sfx.playRebirth(); recalcPlayerStats(false); renderRebirthModal(); showToast(`獲得遠古遺物：${r.name}`, 'text-cyan-300');
 }
 
 function upgradeEndlessBlessing(id) {
+    if (!state.endlessBlessings) state.endlessBlessings = { might: 0, vitality: 0, fortune: 0, wisdom: 0 };
     const lv = state.endlessBlessings[id] || 0, cost = 10 + lv * 3;
     if (state.crystals < cost) return;
     state.crystals -= cost; state.endlessBlessings[id] = lv + 1;
@@ -461,13 +405,14 @@ function upgradeEndlessBlessing(id) {
 function buyOrEquipCosmetic(id) {
     const c = SOUL_COSMETICS.find(x => x.id === id);
     if (!c) return;
+    if (!state.soulCosmetics) state.soulCosmetics = [];
     if (!state.soulCosmetics.includes(id)) {
-        if (state.crystals < c.cost) return;
+        if (state.crystals < c.cost) return showToast('靈魂水晶不足！', 'text-rose-400');
         state.crystals -= c.cost; state.soulCosmetics.push(id);
         showToast(`解鎖外觀：${c.name}`, 'text-pink-300');
     }
     state.activeSoulCosmetic = id;
-    sfx.playLoot(); renderRebirthModal();
+    sfx.playLoot(); recalcPlayerStats(false); renderRebirthModal();
 }
 
 function performRebirth() {
@@ -482,7 +427,7 @@ function performRebirth() {
     showToast(`✨ 轉生成功！獲得 ${crystals} 顆靈魂水晶！`, 'text-purple-300');
 }
 
-// ================= 商店與傳送面板 =================
+// ================= 商店 =================
 function renderShopModal() {
     document.getElementById('teleport-list').innerHTML = Object.values(ZONES).map(z => {
         const locked = state.lv < z.minLv;
@@ -535,12 +480,12 @@ function hardResetGame() {
     showToast('已重置存檔，開始全新冒險！', 'text-amber-300');
 }
 
-// ================= 每日任務與成就面板 =================
+// ================= 每日任務 =================
 function renderDaily() {
     document.getElementById('daily-list').innerHTML = DAILY_TASKS.map(t => {
-        let prog = t.id === 'kill' ? dailyState.kills : t.id === 'forge' ? dailyState.forges : dailyState.bosses;
+        let prog = t.id === 'kill' ? (dailyState.kills||0) : t.id === 'forge' ? (dailyState.forges||0) : (dailyState.bosses||0);
         let done = prog >= t.target;
-        let claimed = dailyState.claimed.includes(t.id);
+        let claimed = (dailyState.claimed || []).includes(t.id);
         return `<div class="bg-slate-800 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
             <div>
                 <div class="font-bold text-xs ${done ? 'text-teal-300' : 'text-slate-300'}">${t.name} (${Math.min(prog, t.target)}/${t.target})</div>
@@ -551,9 +496,9 @@ function renderDaily() {
     }).join('');
 
     document.getElementById('ach-list').innerHTML = ACHIEVEMENTS.map(a => {
-        let prog = a.id === 'a_kill_1000' ? achState.killTotal : a.id === 'a_level_50' ? achState.maxLv : achState.rebirthTotal;
+        let prog = a.id === 'a_kill_1000' ? (achState.killTotal||0) : a.id === 'a_level_50' ? (achState.maxLv||1) : (achState.rebirthTotal||0);
         let done = prog >= a.target;
-        let claimed = achState.claimed.includes(a.id);
+        let claimed = (achState.claimed || []).includes(a.id);
         return `<div class="bg-slate-800 p-3 rounded-xl border border-slate-700 flex justify-between items-center">
             <div>
                 <div class="font-bold text-xs ${done ? 'text-purple-300' : 'text-slate-300'}">${a.name}</div>
@@ -566,7 +511,8 @@ function renderDaily() {
 
 function claimDaily(id) {
     const t = DAILY_TASKS.find(x => x.id === id);
-    if (!t || dailyState.claimed.includes(id)) return;
+    if (!t || (dailyState.claimed || []).includes(id)) return;
+    if (!dailyState.claimed) dailyState.claimed = [];
     dailyState.claimed.push(id);
     state.crystals += t.reward.crystals; state.gold += t.reward.gold;
     sfx.playLoot(); renderDaily(); showToast('任務獎勵已領取！', 'text-teal-300');
@@ -574,18 +520,20 @@ function claimDaily(id) {
 
 function claimAch(id) {
     const a = ACHIEVEMENTS.find(x => x.id === id);
-    if (!a || achState.claimed.includes(id)) return;
+    if (!a || (achState.claimed || []).includes(id)) return;
+    if (!achState.claimed) achState.claimed = [];
     achState.claimed.push(id);
     state.crystals += a.reward.crystals;
     sfx.playRebirth(); renderDaily(); showToast('成就達成！獲得獎勵', 'text-purple-300');
 }
 
 function checkAchievements() {
+    if (!achState) achState = { killTotal: 0, maxLv: 1, rebirthTotal: 0, claimed: [] };
     if (state.lv > achState.maxLv) achState.maxLv = state.lv;
     if (state.rebirthCount > achState.rebirthTotal) achState.rebirthTotal = state.rebirthCount;
 }
 
-// ================= HUD 更新與技能快捷欄 =================
+// ================= HUD =================
 function updateHUD() {
     document.getElementById('ui-lv').textContent = state.lv;
     document.getElementById('ui-rebirth').textContent = `${state.rebirthCount}轉`;
