@@ -185,18 +185,37 @@ function recalcPlayerStats(fullRestore = false) {
 
     let baseAtk = 10 + state.lv * 3 + str * 4 + int * 1.5 + eqAtk;
     let baseHp = 80 + state.lv * 22 + vit * 18 + eqHp;
+    
+    // 套裝全局屬性加成
     baseAtk *= (1 + setAtkBonus + setAllStats);
     baseHp *= (1 + setHpBonus + setAllStats);
+
+    // 🚨 計算光環加成
+    let auraAtkPct = 0, auraHpPct = 0, auraSpd = 0, auraCrit = 0, auraCritDmg = 0, auraAllStats = 0;
+    const activeAura = SOUL_COSMETICS.find(c => c.id === state.activeSoulCosmetic);
+    if (activeAura && activeAura.bonus) {
+        auraAtkPct = activeAura.bonus.atkPct || 0;
+        auraHpPct = activeAura.bonus.hpPct || 0;
+        auraSpd = activeAura.bonus.spd || 0;
+        auraCrit = activeAura.bonus.crit || 0;
+        auraCritDmg = activeAura.bonus.critDmg || 0;
+        auraAllStats = activeAura.bonus.allStats || 0;
+    }
+
+    baseAtk *= (1 + auraAtkPct + auraAllStats);
+    baseHp *= (1 + auraHpPct + auraAllStats);
 
     player.atk = Math.floor(baseAtk * rbMult * mightMult);
     player.maxHp = Math.floor(baseHp * rbMult);
     player.maxMp = Math.floor((40 + state.lv * 6 + int * 10) * rbMult);
-    player.def = Math.floor((3 + state.lv * 1.5 + vit * 1.5 + agi * 1.2) * rbMult);
-    player.crit = Math.min(0.85, 0.05 + agi * 0.004 + eqCrit + setCritBonus);
-    player.critDmg = 1.85 + setCritDmg + (state.rebirthTalents.rb_crit_dmg || 0) * 0.04;
-    player.speed = Math.min(560, Math.floor(215 + agi * 2.5 + setSpdBonus));
+    player.def = Math.floor((3 + state.lv * 1.5 + vit * 1.5 + agi * 1.2) * rbMult * (1 + auraAllStats));
+    
+    player.crit = Math.min(0.85, 0.05 + agi * 0.004 + eqCrit + setCritBonus + auraCrit);
+    player.critDmg = 1.85 + setCritDmg + auraCritDmg + (state.rebirthTalents.rb_crit_dmg || 0) * 0.04;
+    player.speed = Math.min(560, Math.floor(215 + agi * 2.5 + setSpdBonus + auraSpd));
     player.lifesteal = 0;
 
+    // 詞綴效果
     hasAffix.forEach(a => {
         if (a === 'atk_pct') player.atk = Math.floor(player.atk * 1.05);
         if (a === 'hp_pct') player.maxHp = Math.floor(player.maxHp * 1.05);
