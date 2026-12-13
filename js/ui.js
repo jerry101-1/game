@@ -337,6 +337,7 @@ function renderRebirthModal() {
     document.getElementById('rb-preview').textContent = canRebirth ? `預計獲得 ${crystals} 靈魂水晶` : '需達到 Lv.10';
     document.getElementById('btn-do-rebirth').disabled = !canRebirth;
 
+    // 1. 基礎天賦
     document.getElementById('rebirth-talents-list').innerHTML = REBIRTH_TALENTS.map(t => {
         const curLv = state.rebirthTalents[t.id] || 0, cost = t.costBase + Math.floor(curLv / 3);
         const canBuy = state.crystals >= cost && curLv < t.maxLv;
@@ -349,33 +350,54 @@ function renderRebirthModal() {
         </div>`;
     }).join('');
 
+    // 2. 遠古遺物
     const relicList = document.getElementById('soul-relics-list');
     if(relicList) relicList.innerHTML = SOUL_RELICS.map(r => {
         const owned = state.soulRelics.includes(r.id);
         return `<div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs ${owned ? 'text-emerald-400' : 'text-slate-300'}">${r.icon} ${r.name}</div><div class="text-[10px] text-slate-400 mt-0.5">${r.desc}</div></div>
-            <button onclick="buySoulRelic('${r.id}')" ${owned ? 'disabled' : ''} class="px-2.5 py-1 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-xs font-bold rounded">${owned ? '已收藏' : `${r.cost} 💎`}</button>
+            <button onclick="buySoulRelic('${r.id}')" ${owned ? 'disabled' : ''} class="px-2.5 py-1 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-xs font-bold rounded shrink-0 ml-2">${owned ? '已收藏' : `${r.cost} 💎`}</button>
         </div>`;
     }).join('');
 
+    // 3. 無盡祝福
     const endlessList = document.getElementById('endless-blessings-list');
     if(endlessList) endlessList.innerHTML = ENDLESS_BLESSINGS.map(b => {
         const lv = state.endlessBlessings[b.id] || 0, cost = 10 + lv * 3;
         return `<div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs text-amber-300">${b.icon} ${b.name} <span class="text-white">Lv.${lv}</span></div><div class="text-[10px] text-slate-400 mt-0.5">${b.desc}</div></div>
-            <button onclick="upgradeEndlessBlessing('${b.id}')" ${state.crystals < cost ? 'disabled' : ''} class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-30 text-white text-xs font-bold rounded">${cost} 💎</button>
+            <button onclick="upgradeEndlessBlessing('${b.id}')" ${state.crystals < cost ? 'disabled' : ''} class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 disabled:opacity-30 text-white text-xs font-bold rounded shrink-0 ml-2">${cost} 💎</button>
         </div>`;
     }).join('');
 
+    // 4. 靈魂外觀 (加入屬性顯示)
     const cosmeticList = document.getElementById('soul-cosmetics-list');
     if(cosmeticList) cosmeticList.innerHTML = SOUL_COSMETICS.map(c => {
         const owned = state.soulCosmetics.includes(c.id), active = state.activeSoulCosmetic === c.id;
-        return `<div class="bg-slate-800/80 p-2 rounded-lg border ${active ? 'border-pink-500' : 'border-slate-700'} flex flex-col items-center gap-1">
-            <div class="text-lg">${c.icon}</div>
+        return `<div class="bg-slate-800/80 p-2 rounded-lg border ${active ? 'border-pink-500 shadow-[0_0_10px_rgba(244,114,182,0.3)]' : 'border-slate-700'} flex flex-col items-center gap-1 relative overflow-hidden">
+            <div class="text-xl">${c.icon}</div>
             <div class="text-[11px] font-bold text-center ${owned ? 'text-pink-300' : 'text-slate-300'}">${c.name}</div>
-            <button onclick="buyOrEquipCosmetic('${c.id}')" class="w-full py-1 ${owned ? (active ? 'bg-pink-700' : 'bg-slate-600') : 'bg-fuchsia-700'} hover:opacity-80 text-white text-[10px] font-bold rounded">${active ? '使用中' : (owned ? '裝備' : `${c.cost} 💎`)}</button>
+            <div class="text-[9px] text-emerald-400 font-bold text-center">${c.desc}</div>
+            <button onclick="buyOrEquipCosmetic('${c.id}')" class="w-full mt-1 py-1 ${owned ? (active ? 'bg-pink-600' : 'bg-slate-600 hover:bg-slate-500') : 'bg-fuchsia-700 hover:bg-fuchsia-600'} text-white text-[10px] font-bold rounded transition">
+                ${active ? '使用中' : (owned ? '裝備' : `${c.cost} 💎`)}
+            </button>
         </div>`;
     }).join('');
+}
+
+// 確保購買/裝備外觀時，重新計算屬性
+function buyOrEquipCosmetic(id) {
+    const c = SOUL_COSMETICS.find(x => x.id === id);
+    if (!c) return;
+    if (!state.soulCosmetics.includes(id)) {
+        if (state.crystals < c.cost) return showToast('靈魂水晶不足！', 'text-rose-400');
+        state.crystals -= c.cost; state.soulCosmetics.push(id);
+        showToast(`解鎖外觀：${c.name}`, 'text-pink-300');
+    }
+    state.activeSoulCosmetic = id;
+    sfx.playLoot(); 
+    recalcPlayerStats(false); // 立即套用屬性
+    renderRebirthModal();
 }
 
 function upgradeRebirthTalent(id, cost) {
