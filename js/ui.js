@@ -350,10 +350,10 @@ function renderRebirthModal() {
         </div>`;
     }).join('');
 
-    // 2. 遠古遺物
+    // 2. 遠古遺物 (加上 || [] 防呆)
     const relicList = document.getElementById('soul-relics-list');
     if(relicList) relicList.innerHTML = SOUL_RELICS.map(r => {
-        const owned = state.soulRelics.includes(r.id);
+        const owned = (state.soulRelics || []).includes(r.id);
         return `<div class="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700 flex justify-between items-center">
             <div><div class="font-bold text-xs ${owned ? 'text-emerald-400' : 'text-slate-300'}">${r.icon} ${r.name}</div><div class="text-[10px] text-slate-400 mt-0.5">${r.desc}</div></div>
             <button onclick="buySoulRelic('${r.id}')" ${owned ? 'disabled' : ''} class="px-2.5 py-1 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-30 text-white text-xs font-bold rounded shrink-0 ml-2">${owned ? '已收藏' : `${r.cost} 💎`}</button>
@@ -370,10 +370,10 @@ function renderRebirthModal() {
         </div>`;
     }).join('');
 
-    // 4. 靈魂外觀 (加入屬性顯示)
+    // 4. 靈魂外觀 (加上 || [] 防呆)
     const cosmeticList = document.getElementById('soul-cosmetics-list');
     if(cosmeticList) cosmeticList.innerHTML = SOUL_COSMETICS.map(c => {
-        const owned = state.soulCosmetics.includes(c.id), active = state.activeSoulCosmetic === c.id;
+        const owned = (state.soulCosmetics || []).includes(c.id), active = state.activeSoulCosmetic === c.id;
         return `<div class="bg-slate-800/80 p-2 rounded-lg border ${active ? 'border-pink-500 shadow-[0_0_10px_rgba(244,114,182,0.3)]' : 'border-slate-700'} flex flex-col items-center gap-1 relative overflow-hidden">
             <div class="text-xl">${c.icon}</div>
             <div class="text-[11px] font-bold text-center ${owned ? 'text-pink-300' : 'text-slate-300'}">${c.name}</div>
@@ -383,6 +383,34 @@ function renderRebirthModal() {
             </button>
         </div>`;
     }).join('');
+}
+
+// 確保購買時，如果陣列不存在則初始化
+function buySoulRelic(id) {
+    const r = SOUL_RELICS.find(x => x.id === id);
+    if (!r) return;
+    if (!state.soulRelics) state.soulRelics = []; // 防呆
+    if (state.soulRelics.includes(id) || state.crystals < r.cost) return;
+    
+    state.crystals -= r.cost; state.soulRelics.push(id);
+    sfx.playRebirth(); recalcPlayerStats(false); renderRebirthModal(); showToast(`獲得遠古遺物：${r.name}`, 'text-cyan-300');
+}
+
+// 確保購買/裝備外觀時，重新計算屬性
+function buyOrEquipCosmetic(id) {
+    const c = SOUL_COSMETICS.find(x => x.id === id);
+    if (!c) return;
+    if (!state.soulCosmetics) state.soulCosmetics = []; // 防呆
+
+    if (!state.soulCosmetics.includes(id)) {
+        if (state.crystals < c.cost) return showToast('靈魂水晶不足！', 'text-rose-400');
+        state.crystals -= c.cost; state.soulCosmetics.push(id);
+        showToast(`解鎖外觀：${c.name}`, 'text-pink-300');
+    }
+    state.activeSoulCosmetic = id;
+    sfx.playLoot(); 
+    recalcPlayerStats(false); // 立即套用屬性
+    renderRebirthModal();
 }
 
 // 確保購買/裝備外觀時，重新計算屬性
