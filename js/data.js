@@ -106,11 +106,11 @@ const ENDLESS_BLESSINGS = [
 ];
 
 const SOUL_COSMETICS = [
-    { id: 'aura_violet', name: '紫晶星環', icon: '🟣', cost: 25, color: '#c084fc' },
-    { id: 'aura_azure', name: '蒼穹靈焰', icon: '🔵', cost: 35, color: '#38bdf8' },
-    { id: 'aura_emerald', name: '翡翠光環', icon: '🟢', cost: 45, color: '#34d399' },
-    { id: 'aura_solar', name: '太陽聖輝', icon: '🟡', cost: 60, color: '#fbbf24' },
-    { id: 'aura_rose', name: '緋紅星塵', icon: '🔴', cost: 75, color: '#fb7185' }
+    { id: 'aura_violet', name: '紫晶星環', icon: '🟣', cost: 25, color: '#c084fc', desc: '暴擊率 +2%', bonus: { crit: 0.02 } },
+    { id: 'aura_azure', name: '蒼穹靈焰', icon: '🔵', cost: 35, color: '#38bdf8', desc: '移動速度 +30，攻擊力 +5%', bonus: { spd: 30, atkPct: 0.05 } },
+    { id: 'aura_emerald', name: '翡翠光環', icon: '🟢', cost: 45, color: '#34d399', desc: '最大生命值 +10%', bonus: { hpPct: 0.10 } },
+    { id: 'aura_solar', name: '太陽聖輝', icon: '🟡', cost: 60, color: '#fbbf24', desc: '攻擊力 +8%，暴擊傷害 +15%', bonus: { atkPct: 0.08, critDmg: 0.15 } },
+    { id: 'aura_rose', name: '緋紅星塵', icon: '🔴', cost: 75, color: '#fb7185', desc: '全屬性（攻/血/防） +5%', bonus: { allStats: 0.05 } }
 ];
 
 // ================= 裝備與新擴充資料 =================
