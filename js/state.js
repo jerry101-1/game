@@ -84,6 +84,24 @@ function deepMergeSave(parsed) {
     };
     
     const bag = (Array.isArray(parsed.bag) ? parsed.bag : []).map(item => sanitizeEquipment(item)).filter(Boolean).slice(0, 30);
+        // === 清洗靈魂系資料（先前漏掉導致讀檔遺失）===
+    const cleanRelics = (Array.isArray(parsed.soulRelics) ? parsed.soulRelics : [])
+        .filter(id => typeof id === 'string' && SOUL_RELICS.some(r => r.id === id));
+
+    const cleanEndless = {};
+    {
+        const src = (parsed.endlessBlessings && typeof parsed.endlessBlessings === 'object') ? parsed.endlessBlessings : {};
+        for (const b of ENDLESS_BLESSINGS) {
+            cleanEndless[b.id] = Math.floor(clampSaveNumber(src[b.id], 0, 0, 10000000));
+        }
+    }
+
+    const cleanCosmetics = (Array.isArray(parsed.soulCosmetics) ? parsed.soulCosmetics : [])
+        .filter(id => typeof id === 'string' && SOUL_COSMETICS.some(c => c.id === id));
+
+    const activeCosmetic = (typeof parsed.activeSoulCosmetic === 'string'
+        && SOUL_COSMETICS.some(c => c.id === parsed.activeSoulCosmetic))
+        ? parsed.activeSoulCosmetic : null;
     
     // 同步每日與成就
     let daily = def.daily, ach = def.ach;
@@ -95,11 +113,16 @@ function deepMergeSave(parsed) {
     }
 
     return {
-        version: SAVE_VERSION, lastSaveTime: clampSaveNumber(parsed.lastSaveTime, Date.now(), 0, Date.now()), 
-        lv: Math.floor(clampSaveNumber(parsed.lv, def.lv, 1, 100000)), exp: clampSaveNumber(parsed.exp, def.exp, 0, 1000000000000), 
-        gold: clampSaveNumber(parsed.gold, def.gold, 0, 1000000000000), crystals: clampSaveNumber(parsed.crystals, def.crystals, 0, 1000000000), 
+        version: SAVE_VERSION, lastSaveTime: clampSaveNumber(parsed.lastSaveTime, Date.now(), 0, Date.now()),
+        lv: Math.floor(clampSaveNumber(parsed.lv, def.lv, 1, 100000)), exp: clampSaveNumber(parsed.exp, def.exp, 0, 1000000000000),
+        gold: clampSaveNumber(parsed.gold, def.gold, 0, 1000000000000), crystals: clampSaveNumber(parsed.crystals, def.crystals, 0, 1000000000),
         rebirthCount, statPoints: Math.floor(clampSaveNumber(parsed.statPoints, def.statPoints, 0, 1000000000)), skillPoints: Math.floor(clampSaveNumber(parsed.skillPoints, def.skillPoints, 0, 1000000000)),
         stats: cleanStats, skills: cleanSkills, rebirthTalents: cleanTalents, equipped, bag, pets: validPets.length > 0 ? validPets : def.pets, activePetUid: parsed.activePetUid || (validPets[0]?.uid ?? def.activePetUid),
+        // ✅ 補回靈魂系欄位
+        soulRelics: cleanRelics,
+        endlessBlessings: cleanEndless,
+        soulCosmetics: cleanCosmetics,
+        activeSoulCosmetic: activeCosmetic,
         daily, ach, dungeon: { maxFloor: Math.floor(clampSaveNumber(parsed.dungeon?.maxFloor, 1)) }
     };
 }
